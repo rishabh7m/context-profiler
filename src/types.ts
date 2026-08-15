@@ -50,3 +50,11 @@ export interface Spike {
   culpritEstTokens: number;
   estimated: boolean;
 }
+
+export interface DeadWeightItem {
+  kind: "redundant-reread" | "read-then-unreferenced";
+  precise: boolean;
+  label: string;
+  detail: string;
+  estTokens?: number;
+}

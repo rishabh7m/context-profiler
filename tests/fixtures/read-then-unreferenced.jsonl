@@ -1,0 +1,7 @@
+{"type":"assistant","isSidechain":false,"message":{"usage":{"input_tokens":100,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":5},"content":[{"type":"tool_use","id":"o1","name":"Read","input":{"file_path":"/repo/orphan.log"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"o1","content":"orphan contents that are long enough xxxx"}]}}
+{"type":"assistant","isSidechain":false,"message":{"usage":{"input_tokens":100,"cache_creation_input_tokens":0,"cache_read_input_tokens":100,"output_tokens":5},"content":[{"type":"tool_use","id":"e1","name":"Read","input":{"file_path":"/repo/edited.ts"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"e1","content":"source"}]}}
+{"type":"assistant","isSidechain":false,"message":{"usage":{"input_tokens":100,"cache_creation_input_tokens":0,"cache_read_input_tokens":200,"output_tokens":5},"content":[{"type":"text","text":"unrelated reasoning with no filenames"}]}}
+{"type":"assistant","isSidechain":false,"message":{"usage":{"input_tokens":100,"cache_creation_input_tokens":0,"cache_read_input_tokens":300,"output_tokens":5},"content":[{"type":"tool_use","id":"e2","name":"Edit","input":{"file_path":"/repo/edited.ts"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"e2","content":"ok"}]}}

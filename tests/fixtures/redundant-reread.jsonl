@@ -1,0 +1,7 @@
+{"type":"assistant","isSidechain":false,"message":{"usage":{"input_tokens":100,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":5},"content":[{"type":"tool_use","id":"a","name":"Read","input":{"file_path":"/repo/config.ts"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"cfg"}]}}
+{"type":"assistant","isSidechain":false,"message":{"usage":{"input_tokens":200,"cache_creation_input_tokens":0,"cache_read_input_tokens":100,"output_tokens":5},"content":[{"type":"tool_use","id":"b","name":"Read","input":{"file_path":"/repo/config.ts"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"cfg"}]}}
+{"type":"assistant","isSidechain":false,"message":{"usage":{"input_tokens":300,"cache_creation_input_tokens":0,"cache_read_input_tokens":300,"output_tokens":5},"content":[{"type":"tool_use","id":"c","name":"Read","input":{"file_path":"/repo/config.ts"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"c","content":"cfg"}]}}
+{"type":"assistant","isSidechain":false,"message":{"usage":{"input_tokens":400,"cache_creation_input_tokens":0,"cache_read_input_tokens":600,"output_tokens":5},"content":[{"type":"text","text":"done"}]}}
