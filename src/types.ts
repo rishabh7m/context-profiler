@@ -42,3 +42,11 @@ export interface Timeline {
   peak: { turn: number; tokens: number };
   fixedOverhead: number;
 }
+
+export interface Spike {
+  turn: number;
+  deltaTokens: number;
+  culpritLabel: string;
+  culpritEstTokens: number;
+  estimated: boolean;
+}
