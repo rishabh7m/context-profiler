@@ -35,3 +35,10 @@ export interface ParsedSession {
   turns: AssistantTurn[]; // main-chain assistant turns with usage
   sidechainTurnCount: number;
 }
+
+export interface Timeline {
+  series: number[];
+  compactions: number[];
+  peak: { turn: number; tokens: number };
+  fixedOverhead: number;
+}

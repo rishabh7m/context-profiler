@@ -1,0 +1,4 @@
+{"type":"assistant","isSidechain":false,"message":{"usage":{"input_tokens":50000,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":10},"content":[]}}
+{"type":"assistant","isSidechain":false,"message":{"usage":{"input_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":60000,"output_tokens":10},"content":[]}}
+{"type":"assistant","isSidechain":false,"message":{"usage":{"input_tokens":12000,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":10},"content":[]}}
+{"type":"assistant","isSidechain":false,"message":{"usage":{"input_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":14000,"output_tokens":10},"content":[]}}
