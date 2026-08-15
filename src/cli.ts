@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { parseTranscript } from "./parser.js";
+import { buildTimeline } from "./timeline.js";
+import { findSpikes } from "./attributor.js";
+import { findDeadWeight } from "./deadweight.js";
+import { renderReport } from "./report.js";
+
+export interface CliOptions {
+  path?: string;
+  latest: boolean;
+  top: number;
+}
+
+export function slugifyCwd(cwd: string): string {
+  return cwd.replace(/[^a-zA-Z0-9]/g, "-");
+}
+
+export function parseArgs(argv: string[]): CliOptions {
+  const opts: CliOptions = { latest: false, top: 5 };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--latest") opts.latest = true;
+    else if (a === "--top") opts.top = Math.max(1, parseInt(argv[++i] ?? "5", 10) || 5);
+    else if (!a.startsWith("--")) opts.path = a;
+  }
+  return opts;
+}
+
+function newestJsonlIn(dir: string): { path: string; mtime: number } | undefined {
+  if (!existsSync(dir)) return undefined;
+  let best: { path: string; mtime: number } | undefined;
+  for (const name of readdirSync(dir)) {
+    if (!name.endsWith(".jsonl")) continue;
+    const full = join(dir, name);
+    const mtime = statSync(full).mtimeMs;
+    if (!best || mtime > best.mtime) best = { path: full, mtime };
+  }
+  return best;
+}
+
+export function resolveTranscriptPath(opts: CliOptions, projectsDir: string, cwd: string): string {
+  if (opts.path) return opts.path;
+
+  if (opts.latest) {
+    let best: { path: string; mtime: number } | undefined;
+    if (existsSync(projectsDir)) {
+      for (const proj of readdirSync(projectsDir)) {
+        const cand = newestJsonlIn(join(projectsDir, proj));
+        if (cand && (!best || cand.mtime > best.mtime)) best = cand;
+      }
+    }
+    if (!best) throw new Error("no transcript found across projects");
+    return best.path;
+  }
+
+  const cand = newestJsonlIn(join(projectsDir, slugifyCwd(cwd)));
+  if (!cand) {
+    throw new Error(
+      `no transcript found for this directory. Pass a path explicitly, e.g. context-profiler <path/to.jsonl>, or use --latest.`,
+    );
+  }
+  return cand.path;
+}
+
+export function main(argv: string[]): void {
+  const opts = parseArgs(argv);
+  const projectsDir = join(homedir(), ".claude", "projects");
+  try {
+    const path = resolveTranscriptPath(opts, projectsDir, process.cwd());
+    const session = parseTranscript(path);
+    const tl = buildTimeline(session);
+    const spikes = findSpikes(session, opts.top);
+    const dead = findDeadWeight(session);
+    console.log(renderReport(session, tl, spikes, dead));
+  } catch (err) {
+    console.error(`context-profiler: ${(err as Error).message}`);
+    process.exitCode = 1;
+  }
+}
+
+// Run when invoked directly (via bin or `tsx src/cli.ts`).
+const invokedDirectly = process.argv[1] && (process.argv[1].endsWith("cli.ts") || process.argv[1].endsWith("cli.js"));
+if (invokedDirectly) main(process.argv.slice(2));
