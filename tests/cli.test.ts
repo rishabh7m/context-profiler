@@ -15,6 +15,26 @@ describe("parseArgs", () => {
     expect(parseArgs(["/a/b.jsonl"])).toMatchObject({ path: "/a/b.jsonl", latest: false, top: 5 });
     expect(parseArgs(["--latest", "--top", "10"])).toMatchObject({ latest: true, top: 10 });
   });
+
+  it("clamps --top 0 to a minimum of 1", () => {
+    expect(parseArgs(["--top", "0"])).toMatchObject({ top: 1 });
+  });
+
+  it("does not swallow a following flag as --top's value", () => {
+    expect(parseArgs(["--top", "--latest"])).toMatchObject({ latest: true, top: 5 });
+  });
+
+  it("defaults top to 5 when --top has no value", () => {
+    expect(parseArgs(["--top"])).toMatchObject({ top: 5 });
+  });
+
+  it("defaults top to 5 when --top's value is not a number", () => {
+    expect(parseArgs(["--top", "abc"])).toMatchObject({ top: 5 });
+  });
+
+  it("defaults latest to false and top to 5 with no args", () => {
+    expect(parseArgs([])).toMatchObject({ latest: false, top: 5 });
+  });
 });
 
 describe("resolveTranscriptPath", () => {

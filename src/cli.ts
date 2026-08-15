@@ -23,7 +23,15 @@ export function parseArgs(argv: string[]): CliOptions {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--latest") opts.latest = true;
-    else if (a === "--top") opts.top = Math.max(1, parseInt(argv[++i] ?? "5", 10) || 5);
+    else if (a === "--top") {
+      const next = argv[i + 1];
+      if (next !== undefined && !next.startsWith("--")) {
+        i++;
+        const n = parseInt(next, 10);
+        opts.top = Number.isNaN(n) ? 5 : Math.max(1, n);
+      }
+      // missing value or a following flag: leave default top=5, don't consume the next token
+    }
     else if (!a.startsWith("--")) opts.path = a;
   }
   return opts;
