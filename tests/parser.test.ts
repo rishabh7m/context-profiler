@@ -62,4 +62,60 @@ describe("parseLines", () => {
     expect(s.turns).toHaveLength(1);
     expect(s.sidechainTurnCount).toBe(1);
   });
+
+  it("does not leak sidechain user tool_result content into main-chain enteringBlocks", () => {
+    const lines = [
+      line({
+        type: "user",
+        isSidechain: true,
+        message: { content: [{ type: "tool_result", tool_use_id: "sub1", content: "sidechain result text" }] },
+      }),
+      line({
+        type: "assistant",
+        isSidechain: false,
+        message: {
+          usage: { input_tokens: 20, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 5 },
+          content: [{ type: "text", text: "main chain turn" }],
+        },
+      }),
+    ];
+
+    const s = parseLines(lines, "demo");
+
+    expect(s.turns).toHaveLength(1);
+    expect(s.turns[0].enteringBlocks).toHaveLength(0);
+  });
+
+  it("measures array-form tool_result content by extracted text, not JSON stringification", () => {
+    const lines = [
+      line({
+        type: "assistant",
+        isSidechain: false,
+        message: {
+          usage: { input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 },
+          content: [{ type: "tool_use", id: "t1", name: "Read", input: { file_path: "/repo/foo.txt" } }],
+        },
+      }),
+      line({
+        type: "user",
+        message: {
+          content: [{ type: "tool_result", tool_use_id: "t1", content: [{ type: "text", text: "x".repeat(400) }] }],
+        },
+      }),
+      line({
+        type: "assistant",
+        isSidechain: false,
+        message: {
+          usage: { input_tokens: 5, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 },
+          content: [{ type: "text", text: "done" }],
+        },
+      }),
+    ];
+
+    const s = parseLines(lines, "demo");
+
+    const blk = s.turns[1].enteringBlocks[0];
+    expect(blk.chars).toBe(400);
+    expect(blk.estTokens).toBe(100);
+  });
 });

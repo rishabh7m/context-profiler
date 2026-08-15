@@ -8,6 +8,18 @@ function estTokens(chars: number): number {
   return Math.round(chars / 4);
 }
 
+function resultText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((b: any) =>
+        b && typeof b.text === "string" ? b.text : typeof b === "string" ? b : JSON.stringify(b),
+      )
+      .join("");
+  }
+  return JSON.stringify(content ?? "");
+}
+
 function labelFor(name: string | undefined, input: Record<string, unknown> | undefined): string {
   if (!name) return "tool result";
   if (input && typeof input.file_path === "string") return `${name} ${basename(input.file_path)}`;
@@ -33,17 +45,18 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
       continue;
     }
     if (!RELEVANT.has(ev?.type)) continue;
-    eventCount++;
-    const content = ev.message?.content;
 
     if (ev.type === "user") {
+      if (ev.isSidechain) continue; // don't buffer sidechain content, don't count it
+      eventCount++;
+      const content = ev.message?.content;
       if (typeof content === "string") {
         pending.push({ kind: "user_text", label: "user message", chars: content.length, estTokens: estTokens(content.length) });
       } else if (Array.isArray(content)) {
         for (const b of content) {
           if (b?.type === "tool_result") {
             const src = toolById.get(b.tool_use_id);
-            const text = typeof b.content === "string" ? b.content : JSON.stringify(b.content ?? "");
+            const text = resultText(b.content);
             pending.push({
               kind: "tool_result",
               toolName: src?.name,
@@ -67,6 +80,8 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
     }
     const usage = ev.message?.usage;
     if (!usage) continue;
+    eventCount++;
+    const content = ev.message?.content;
 
     const toolUses: ToolUseRef[] = [];
     let text = "";
