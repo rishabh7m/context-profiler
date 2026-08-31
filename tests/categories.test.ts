@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { categorizeToolResult, authoredText, computeCategoryBreakdown } from "../src/categories.js";
+import { categorizeToolResult, categorizeToolUse, authoredText, outputComponents, computeCategoryBreakdown } from "../src/categories.js";
 import type { AssistantTurn, ContentBlock, ParsedSession } from "../src/types.js";
 
 function block(partial: Partial<ContentBlock>): ContentBlock {
@@ -36,6 +36,53 @@ describe("authoredText", () => {
     expect(authoredText("Edit", { new_string: "abc" })).toBe("abc");
     expect(authoredText("MultiEdit", { edits: [{ new_string: "a" }, { new_string: "bc" }] })).toBe("abc");
     expect(authoredText("Write", {})).toBe("{}"); // fallback to JSON.stringify(input)
+  });
+});
+
+describe("categorizeToolUse", () => {
+  it("maps an invoked tool to its activity category", () => {
+    expect(categorizeToolUse("Task")).toBe("Subagent");
+    expect(categorizeToolUse("Agent")).toBe("Subagent");
+    expect(categorizeToolUse("Bash")).toBe("Execution");
+    expect(categorizeToolUse("Read")).toBe("Ingestion");
+    expect(categorizeToolUse("Write")).toBe("Authoring");
+    expect(categorizeToolUse("TodoWrite")).toBe("Other");
+  });
+});
+
+describe("outputComponents", () => {
+  it("splits a turn's output into reasoning, authoring, and subagent components", () => {
+    const comps = outputComponents("thinking about it", [
+      { id: "w", name: "Write", input: { file_path: "/a.md", content: "hello" } },
+      { id: "t", name: "Task", input: { description: "review task 4", prompt: "do the review" } },
+    ]);
+    const byCat = Object.fromEntries(comps.map((c) => [c.category, c]));
+    expect(byCat.Reasoning.chars).toBe("thinking about it".length);
+    expect(byCat.Authoring.chars).toBe(5); // "hello"
+    expect(byCat.Authoring.label).toBe("wrote a.md");
+    expect(byCat.Subagent.label).toContain("review task 4");
+    expect(byCat.Subagent.chars).toBeGreaterThan(0);
+  });
+});
+
+describe("computeCategoryBreakdown activity split", () => {
+  it("attributes output dominated by a Task prompt to Subagent, not Reasoning", () => {
+    const bigPrompt = "x".repeat(2000);
+    const session: ParsedSession = {
+      sessionName: "s",
+      eventCount: 0,
+      sidechainTurnCount: 0,
+      turns: [
+        turn({
+          usage: { input: 0, cacheCreation: 0, cacheRead: 0, output: 10000 },
+          text: "go",
+          toolUses: [{ id: "t1", name: "Task", input: { description: "d", prompt: bigPrompt } }],
+        }),
+      ],
+    };
+    const by = Object.fromEntries(computeCategoryBreakdown(session).map((r) => [r.category, r.tokens]));
+    expect(by.Subagent).toBeGreaterThan(9000); // the prompt dominates the output
+    expect(by.Reasoning ?? 0).toBeLessThan(100);
   });
 });
 

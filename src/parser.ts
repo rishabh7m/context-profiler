@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
-import { AUTHORING_TOOLS, authoredText, authoringLabel, categorizeToolResult } from "./categories.js";
+import { categorizeToolResult, labelFor, outputComponents } from "./categories.js";
 import type { AssistantTurn, ContentBlock, ParsedSession, ToolUseRef, TurnUsage } from "./types.js";
 
 const RELEVANT = new Set(["user", "assistant"]);
@@ -21,37 +21,18 @@ function resultText(content: unknown): string {
   return JSON.stringify(content ?? "");
 }
 
-function labelFor(name: string | undefined, input: Record<string, unknown> | undefined): string {
-  if (!name) return "tool result";
-  if (input && typeof input.file_path === "string") return `${name} ${basename(input.file_path)}`;
-  if (input && typeof input.command === "string") return `${name} "${String(input.command).slice(0, 40)}"`;
-  return name;
-}
+const OUTPUT_BLOCK_CATEGORIES = new Set<string>(["Reasoning", "Authoring", "Subagent"]);
 
 function buildOutputBlocks(text: string, toolUses: ToolUseRef[]): ContentBlock[] {
-  const blocks: ContentBlock[] = [];
-  const trimmed = text.trim();
-  if (trimmed.length > 0) {
-    blocks.push({
-      kind: "model_output",
-      category: "Reasoning",
-      label: "planning & explanation",
-      chars: trimmed.length,
-      estTokens: estTokens(trimmed.length),
-    });
-  }
-  for (const tu of toolUses) {
-    if (!AUTHORING_TOOLS.has(tu.name)) continue;
-    const payload = authoredText(tu.name, tu.input);
-    blocks.push({
-      kind: "model_output",
-      category: "Authoring",
-      label: authoringLabel(tu.name, tu.input),
-      chars: payload.length,
-      estTokens: estTokens(payload.length),
-    });
-  }
-  return blocks;
+  return outputComponents(text, toolUses)
+    .filter((c) => OUTPUT_BLOCK_CATEGORIES.has(c.category))
+    .map((c) => ({
+      kind: "model_output" as const,
+      category: c.category,
+      label: c.label,
+      chars: c.chars,
+      estTokens: estTokens(c.chars),
+    }));
 }
 
 export function parseLines(lines: string[], sessionName = "session"): ParsedSession {

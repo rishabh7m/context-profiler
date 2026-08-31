@@ -172,3 +172,20 @@ describe("model output enters the next turn's context", () => {
     expect(s.turns[0].enteringBlocks.every((b) => b.kind !== "model_output")).toBe(true);
   });
 });
+
+describe("output blocks attribute by activity", () => {
+  it("emits a Subagent block for a Task dispatch and no block for a lone Read", () => {
+    const lines = [
+      JSON.stringify({ type: "assistant", isSidechain: false, message: { usage: { input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 5 }, content: [{ type: "tool_use", id: "t1", name: "Task", input: { description: "review", prompt: "p".repeat(400) } }] } }),
+      JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t1", content: "result" }] } }),
+      JSON.stringify({ type: "assistant", isSidechain: false, message: { usage: { input_tokens: 5, cache_creation_input_tokens: 0, cache_read_input_tokens: 50, output_tokens: 5 }, content: [{ type: "tool_use", id: "r1", name: "Read", input: { file_path: "/x.ts" } }] } }),
+      JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "r1", content: "src" }] } }),
+      JSON.stringify({ type: "assistant", isSidechain: false, message: { usage: { input_tokens: 5, cache_creation_input_tokens: 0, cache_read_input_tokens: 60, output_tokens: 5 }, content: [{ type: "text", text: "done" }] } }),
+    ];
+    const s = parseLines(lines);
+    // turn 1 carries turn 0's output: a Subagent block for the Task dispatch
+    expect(s.turns[1].enteringBlocks.some((b) => b.kind === "model_output" && b.category === "Subagent")).toBe(true);
+    // turn 2 carries turn 1's output: turn 1 was a lone Read (Ingestion) -> filtered, no model_output block
+    expect(s.turns[2].enteringBlocks.some((b) => b.kind === "model_output")).toBe(false);
+  });
+});
