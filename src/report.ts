@@ -1,4 +1,4 @@
-import type { DeadWeightItem, ParsedSession, Spike, Timeline } from "./types.js";
+import type { CategoryBreakdown, DeadWeightItem, ParsedSession, Spike, Timeline } from "./types.js";
 
 export function formatTokens(n: number): string {
   if (n < 1000) return String(n);
@@ -26,10 +26,29 @@ export function renderSpikeTable(spikes: Spike[]): string {
   }
   spikes.forEach((s, i) => {
     const tag = s.estimated ? `  (~${formatTokens(s.culpritEstTokens)} est)` : "";
-    lines.push(
-      `  ${String(i + 1).padEnd(2)} t${String(s.turn).padEnd(4)} +${formatTokens(s.deltaTokens)}   ${s.culpritLabel}${tag}`,
-    );
+    const culprit = s.culpritLabel === "unattributed" ? "unattributed" : `${s.culpritCategory} — ${s.culpritLabel}`;
+    lines.push(`  ${String(i + 1).padEnd(2)} t${String(s.turn).padEnd(4)} +${formatTokens(s.deltaTokens)}   ${culprit}${tag}`);
   });
+  return lines.join("\n");
+}
+
+export function renderCategoryBreakdown(breakdown: CategoryBreakdown[]): string {
+  const lines: string[] = ["Token spend by category (est)"];
+  if (breakdown.length === 0) {
+    lines.push("  (none)");
+    return lines.join("\n");
+  }
+  const max = Math.max(...breakdown.map((b) => b.tokens));
+  const total = breakdown.reduce((sum, b) => sum + b.tokens, 0);
+  const barWidth = 14;
+  for (const b of breakdown) {
+    const filled = max > 0 ? Math.round((b.tokens / max) * barWidth) : 0;
+    const bar = "█".repeat(filled).padEnd(barWidth);
+    lines.push(
+      `  ${b.category.padEnd(12)} ${bar}  ${formatTokens(b.tokens).padStart(6)}  ${String(b.pct).padStart(3)}%  ${b.note}`,
+    );
+  }
+  lines.push(`  ${" ".repeat(12)} ${" ".repeat(barWidth)}  ${formatTokens(total).padStart(6)}  total introduced`);
   return lines.join("\n");
 }
 
@@ -79,8 +98,21 @@ export function renderReport(
   session: ParsedSession,
   tl: Timeline,
   spikes: Spike[],
+  breakdown: CategoryBreakdown[],
   items: DeadWeightItem[],
 ): string {
   const header = `Session: ${session.sessionName} · ${session.eventCount} events · ${session.turns.length} turns · peak ${formatTokens(tl.peak.tokens)} tokens`;
-  return [header, "", renderTimeline(tl), "", renderSpikeTable(spikes), "", renderDeadWeight(items), "", renderSummary(session, tl)].join("\n");
+  return [
+    header,
+    "",
+    renderTimeline(tl),
+    "",
+    renderSpikeTable(spikes),
+    "",
+    renderCategoryBreakdown(breakdown),
+    "",
+    renderDeadWeight(items),
+    "",
+    renderSummary(session, tl),
+  ].join("\n");
 }

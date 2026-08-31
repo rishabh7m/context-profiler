@@ -1,9 +1,17 @@
 import { describe, it, expect } from "vitest";
-import { formatTokens, renderSpikeTable, renderDeadWeight, renderSummary, renderReport } from "../src/report.js";
+import {
+  formatTokens,
+  renderSpikeTable,
+  renderDeadWeight,
+  renderSummary,
+  renderReport,
+  renderCategoryBreakdown,
+} from "../src/report.js";
 import { parseTranscript } from "../src/parser.js";
 import { buildTimeline } from "../src/timeline.js";
 import { findSpikes } from "../src/attributor.js";
 import { findDeadWeight } from "../src/deadweight.js";
+import { computeCategoryBreakdown } from "../src/categories.js";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -44,8 +52,27 @@ describe("render blocks", () => {
   it("renderReport composes all sections without throwing on empty input", () => {
     const s = parseTranscript(fixture("normal-growth.jsonl"));
     const tl = buildTimeline(s);
-    const out = renderReport(s, tl, findSpikes(s), findDeadWeight(s));
+    const out = renderReport(s, tl, findSpikes(s), computeCategoryBreakdown(s), findDeadWeight(s));
     expect(out).toContain("Context growth");
+    expect(out).toContain("Token spend by category");
     expect(out).toContain("Summary");
+  });
+});
+
+describe("category breakdown rendering", () => {
+  it("renders ranked categories with est tag, percent, and a total line", () => {
+    const s = parseTranscript(fixture("authoring-spike.jsonl"));
+    const out = renderCategoryBreakdown(computeCategoryBreakdown(s));
+    expect(out).toContain("Token spend by category (est)");
+    expect(out).toContain("Authoring");
+    expect(out).toContain("%");
+    expect(out).toContain("total introduced");
+  });
+
+  it("spike culprit is prefixed with its category", () => {
+    const s = parseTranscript(fixture("authoring-spike.jsonl"));
+    const spikes = findSpikes(s);
+    const table = renderSpikeTable(spikes);
+    expect(table).toContain("Authoring — wrote plan.md");
   });
 });
