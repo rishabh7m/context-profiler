@@ -26,6 +26,12 @@ each spike, and what you're carrying that shows no evidence of use.
   measured output tokens; incoming content is a `chars/4` estimate (all labeled
   `est`). Spike culprits are labeled with their category, e.g.
   `Authoring — wrote plan.md` or `Subagent — dispatched Agent: review task 4`.
+- **Current context window** — a snapshot of what is in the window *right now* (the
+  last turn), broken down by the same categories, plus a **System & tools** baseline
+  row (the fixed system prompt + tool schemas). Unlike "Token spend by category"
+  (cumulative — everything ever introduced), this sums to the measured current window,
+  so it answers "what's eating my limit right now." Content rows are estimates; the
+  window total and baseline are measured/derived from it.
 - **Dead weight** — redundant re-reads (`precise`) and files read then never
   referenced again (`est`).
 
