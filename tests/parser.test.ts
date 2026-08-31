@@ -41,8 +41,9 @@ describe("parseLines", () => {
     expect(s.turns[0].contextTokens).toBe(150); // 100 + 50 + 0
     expect(s.turns[0].toolUses[0]).toMatchObject({ id: "t1", name: "Read" });
     expect(s.turns[1].contextTokens).toBe(220); // 20 + 0 + 200
-    // the Read result entered context before turn index 1
-    const blk = s.turns[1].enteringBlocks[0];
+    // the Read result entered context before turn index 1 (turn 0's "Reading it." text
+    // also prepends a Reasoning model_output block ahead of it, per the attribution fix)
+    const blk = s.turns[1].enteringBlocks.find((b) => b.kind === "tool_result")!;
     expect(blk.kind).toBe("tool_result");
     expect(blk.toolName).toBe("Read");
     expect(blk.toolUseId).toBe("t1");
@@ -117,5 +118,57 @@ describe("parseLines", () => {
     const blk = s.turns[1].enteringBlocks[0];
     expect(blk.chars).toBe(400);
     expect(blk.estTokens).toBe(100);
+  });
+});
+
+describe("model output enters the next turn's context", () => {
+  it("prepends the previous turn's reasoning and authored content, categorized, to enteringBlocks", () => {
+    const lines = [
+      JSON.stringify({
+        type: "assistant",
+        isSidechain: false,
+        message: {
+          usage: { input_tokens: 100, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 10 },
+          content: [
+            { type: "text", text: "I will write the file" },
+            { type: "tool_use", id: "w1", name: "Write", input: { file_path: "/repo/plan.md", content: "Z".repeat(4000) } },
+          ],
+        },
+      }),
+      JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "w1", content: "File created successfully" }] } }),
+      JSON.stringify({
+        type: "assistant",
+        isSidechain: false,
+        message: {
+          usage: { input_tokens: 50, cache_creation_input_tokens: 0, cache_read_input_tokens: 200, output_tokens: 5 },
+          content: [{ type: "text", text: "done" }],
+        },
+      }),
+    ];
+    const s = parseLines(lines);
+    const blocks = s.turns[1].enteringBlocks;
+    const authoring = blocks.find((b) => b.category === "Authoring");
+    const reasoning = blocks.find((b) => b.category === "Reasoning");
+    expect(authoring).toBeDefined();
+    expect(authoring!.kind).toBe("model_output");
+    expect(authoring!.label).toBe("wrote plan.md");
+    expect(authoring!.estTokens).toBe(1000); // 4000 chars / 4
+    expect(reasoning).toBeDefined();
+    expect(reasoning!.kind).toBe("model_output");
+    // the tiny "File created" tool_result is Other, not Authoring
+    expect(blocks.find((b) => b.category === "Other")).toBeDefined();
+  });
+
+  it("first turn has no previous output prepended", () => {
+    const lines = [
+      JSON.stringify({ type: "user", message: { content: "hi" } }),
+      JSON.stringify({
+        type: "assistant",
+        isSidechain: false,
+        message: { usage: { input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 5 }, content: [{ type: "text", text: "ok" }] },
+      }),
+    ];
+    const s = parseLines(lines);
+    expect(s.turns[0].enteringBlocks.every((b) => b.kind !== "model_output")).toBe(true);
   });
 });

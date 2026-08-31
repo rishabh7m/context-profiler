@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
-import { categorizeToolResult } from "./categories.js";
+import { AUTHORING_TOOLS, authoredText, authoringLabel, categorizeToolResult } from "./categories.js";
 import type { AssistantTurn, ContentBlock, ParsedSession, ToolUseRef, TurnUsage } from "./types.js";
 
 const RELEVANT = new Set(["user", "assistant"]);
@@ -28,10 +28,37 @@ function labelFor(name: string | undefined, input: Record<string, unknown> | und
   return name;
 }
 
+function buildOutputBlocks(text: string, toolUses: ToolUseRef[]): ContentBlock[] {
+  const blocks: ContentBlock[] = [];
+  const trimmed = text.trim();
+  if (trimmed.length > 0) {
+    blocks.push({
+      kind: "model_output",
+      category: "Reasoning",
+      label: "planning & explanation",
+      chars: trimmed.length,
+      estTokens: estTokens(trimmed.length),
+    });
+  }
+  for (const tu of toolUses) {
+    if (!AUTHORING_TOOLS.has(tu.name)) continue;
+    const payload = authoredText(tu.name, tu.input);
+    blocks.push({
+      kind: "model_output",
+      category: "Authoring",
+      label: authoringLabel(tu.name, tu.input),
+      chars: payload.length,
+      estTokens: estTokens(payload.length),
+    });
+  }
+  return blocks;
+}
+
 export function parseLines(lines: string[], sessionName = "session"): ParsedSession {
   const turns: AssistantTurn[] = [];
   const toolById = new Map<string, { name: string; input: Record<string, unknown> }>();
   let pending: ContentBlock[] = [];
+  let prevOutputBlocks: ContentBlock[] = [];
   let eventCount = 0;
   let sidechainTurnCount = 0;
   let index = 0;
@@ -110,8 +137,9 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
       usage: u,
       toolUses,
       text,
-      enteringBlocks: pending,
+      enteringBlocks: [...prevOutputBlocks, ...pending],
     });
+    prevOutputBlocks = buildOutputBlocks(text, toolUses);
     pending = [];
   }
 

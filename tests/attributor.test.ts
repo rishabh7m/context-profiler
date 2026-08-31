@@ -21,4 +21,12 @@ describe("findSpikes", () => {
     expect(spikes).toHaveLength(1);
     expect(spikes.every((s) => s.deltaTokens > 0)).toBe(true);
   });
+
+  it("credits a big authored file as the culprit, categorized Authoring", () => {
+    const spikes = findSpikes(parseTranscript(fixture("authoring-spike.jsonl")));
+    expect(spikes[0].turn).toBe(1);
+    expect(spikes[0].deltaTokens).toBe(40200); // exact: (200+40000+5000) - 5000
+    expect(spikes[0].culpritCategory).toBe("Authoring");
+    expect(spikes[0].culpritLabel).toBe("wrote plan.md");
+  });
 });
