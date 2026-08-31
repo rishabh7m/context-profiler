@@ -1,3 +1,12 @@
+export type Category =
+  | "Ingestion"
+  | "Execution"
+  | "Subagent"
+  | "Conversation"
+  | "Authoring"
+  | "Reasoning"
+  | "Other";
+
 export interface TurnUsage {
   input: number;
   cacheCreation: number;
@@ -12,10 +21,11 @@ export interface ToolUseRef {
 }
 
 export interface ContentBlock {
-  kind: "tool_result" | "user_text";
+  kind: "tool_result" | "user_text" | "model_output";
+  category: Category;
   toolName?: string;
   toolUseId?: string; // for tool_result: links to the originating tool_use
-  label: string; // e.g. "Read server.log", "Bash \"npm test\"", "user message"
+  label: string;
   chars: number;
   estTokens: number; // Math.round(chars / 4)
 }
@@ -46,6 +56,7 @@ export interface Timeline {
 export interface Spike {
   turn: number;
   deltaTokens: number;
+  culpritCategory: Category;
   culpritLabel: string;
   culpritEstTokens: number;
   estimated: boolean;
@@ -57,4 +68,11 @@ export interface DeadWeightItem {
   label: string;
   detail: string;
   estTokens?: number;
+}
+
+export interface CategoryBreakdown {
+  category: Category;
+  tokens: number;
+  pct: number;
+  note: string;
 }

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
+import { categorizeToolResult } from "./categories.js";
 import type { AssistantTurn, ContentBlock, ParsedSession, ToolUseRef, TurnUsage } from "./types.js";
 
 const RELEVANT = new Set(["user", "assistant"]);
@@ -51,7 +52,7 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
       eventCount++;
       const content = ev.message?.content;
       if (typeof content === "string") {
-        pending.push({ kind: "user_text", label: "user message", chars: content.length, estTokens: estTokens(content.length) });
+        pending.push({ kind: "user_text", category: "Conversation", label: "user message", chars: content.length, estTokens: estTokens(content.length) });
       } else if (Array.isArray(content)) {
         for (const b of content) {
           if (b?.type === "tool_result") {
@@ -59,6 +60,7 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
             const text = resultText(b.content);
             pending.push({
               kind: "tool_result",
+              category: categorizeToolResult(src?.name),
               toolName: src?.name,
               toolUseId: b.tool_use_id,
               label: labelFor(src?.name, src?.input),
@@ -66,7 +68,7 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
               estTokens: estTokens(text.length),
             });
           } else if (b?.type === "text" && typeof b.text === "string") {
-            pending.push({ kind: "user_text", label: "user message", chars: b.text.length, estTokens: estTokens(b.text.length) });
+            pending.push({ kind: "user_text", category: "Conversation", label: "user message", chars: b.text.length, estTokens: estTokens(b.text.length) });
           }
         }
       }
