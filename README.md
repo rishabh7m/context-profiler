@@ -17,12 +17,15 @@ each spike, and what you're carrying that shows no evidence of use.
 - **Biggest spikes** — each jump attributed to the tool result that caused it. The
   total jump is exact; the per-culprit share is a `chars/4` estimate (labeled `est`).
 - **Token spend by category** — a session-wide breakdown of where tokens went by
-  kind of work: Ingestion (files/searches read in), Execution (Bash/test output),
-  Subagent (Task/Agent results), Authoring (content the model wrote), Reasoning
-  (the model's planning/explanation), Conversation (your messages), Other.
-  Authoring and Reasoning are anchored to the model's measured output tokens; the
-  rest are `chars/4` estimates (all labeled `est`). Spike culprits are labeled with
-  their category, e.g. `Authoring — wrote plan.md`.
+  kind of work. Each category counts *all* tokens for that activity, whether the
+  model wrote them or received them: Ingestion (files/searches read in + the read
+  args), Execution (Bash/test output + the commands), Subagent (Task/Agent results
+  + the dispatch prompts the model wrote), Authoring (content the model wrote to
+  files), Reasoning (the model's own planning/explanation text only), Conversation
+  (your messages), Other. The split of the model's output is anchored to its
+  measured output tokens; incoming content is a `chars/4` estimate (all labeled
+  `est`). Spike culprits are labeled with their category, e.g.
+  `Authoring — wrote plan.md` or `Subagent — dispatched Agent: review task 4`.
 - **Dead weight** — redundant re-reads (`precise`) and files read then never
   referenced again (`est`).
 
