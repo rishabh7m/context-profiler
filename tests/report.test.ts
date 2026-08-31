@@ -6,12 +6,14 @@ import {
   renderSummary,
   renderReport,
   renderCategoryBreakdown,
+  renderWindowBreakdown,
 } from "../src/report.js";
 import { parseTranscript } from "../src/parser.js";
 import { buildTimeline } from "../src/timeline.js";
 import { findSpikes } from "../src/attributor.js";
 import { findDeadWeight } from "../src/deadweight.js";
 import { computeCategoryBreakdown } from "../src/categories.js";
+import { computeWindowBreakdown } from "../src/windowbreakdown.js";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -52,10 +54,33 @@ describe("render blocks", () => {
   it("renderReport composes all sections without throwing on empty input", () => {
     const s = parseTranscript(fixture("normal-growth.jsonl"));
     const tl = buildTimeline(s);
-    const out = renderReport(s, tl, findSpikes(s), computeCategoryBreakdown(s), findDeadWeight(s));
+    const out = renderReport(
+      s,
+      tl,
+      computeWindowBreakdown(s, tl),
+      findSpikes(s),
+      computeCategoryBreakdown(s),
+      findDeadWeight(s),
+    );
     expect(out).toContain("Context growth");
+    expect(out).toContain("Current context window");
     expect(out).toContain("Token spend by category");
     expect(out).toContain("Summary");
+  });
+});
+
+describe("current window rendering", () => {
+  it("renders the window section with a System & tools row and a measured total", () => {
+    const s = parseTranscript(fixture("authoring-spike.jsonl"));
+    const tl = buildTimeline(s);
+    const out = renderWindowBreakdown(computeWindowBreakdown(s, tl));
+    expect(out).toContain("Current context window");
+    expect(out).toContain("System & tools");
+    expect(out).toContain("in context now (measured)");
+  });
+
+  it("renders empty string for a null window breakdown", () => {
+    expect(renderWindowBreakdown(null)).toBe("");
   });
 });
 

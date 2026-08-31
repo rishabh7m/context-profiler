@@ -1,4 +1,4 @@
-import type { CategoryBreakdown, DeadWeightItem, ParsedSession, Spike, Timeline } from "./types.js";
+import type { CategoryBreakdown, DeadWeightItem, ParsedSession, Spike, Timeline, WindowBreakdown } from "./types.js";
 
 export function formatTokens(n: number): string {
   if (n < 1000) return String(n);
@@ -52,6 +52,21 @@ export function renderCategoryBreakdown(breakdown: CategoryBreakdown[]): string 
   return lines.join("\n");
 }
 
+export function renderWindowBreakdown(wb: WindowBreakdown | null): string {
+  if (!wb) return "";
+  const lines: string[] = [`Current context window (turn ${wb.turn} · ${formatTokens(wb.windowTokens)} tokens, est)`];
+  const max = Math.max(1, ...wb.rows.map((r) => r.tokens));
+  const barWidth = 12;
+  for (const r of wb.rows) {
+    const filled = Math.round((r.tokens / max) * barWidth);
+    const bar = "█".repeat(filled).padEnd(barWidth);
+    const note = r.note ? `  ${r.note}` : "";
+    lines.push(`  ${r.label.padEnd(14)} ${bar}  ${formatTokens(r.tokens).padStart(6)}  ${String(r.pct).padStart(3)}%${note}`);
+  }
+  lines.push(`  ${" ".repeat(14)} ${" ".repeat(barWidth)}  ${formatTokens(wb.windowTokens).padStart(6)}  in context now (measured)`);
+  return lines.join("\n");
+}
+
 export function renderDeadWeight(items: DeadWeightItem[]): string {
   const lines: string[] = ["Dead weight (context with no evidence of use)"];
   if (items.length === 0) {
@@ -97,15 +112,16 @@ export function renderTimeline(tl: Timeline): string {
 export function renderReport(
   session: ParsedSession,
   tl: Timeline,
+  window: WindowBreakdown | null,
   spikes: Spike[],
   breakdown: CategoryBreakdown[],
   items: DeadWeightItem[],
 ): string {
   const header = `Session: ${session.sessionName} · ${session.eventCount} events · ${session.turns.length} turns · peak ${formatTokens(tl.peak.tokens)} tokens`;
-  return [
-    header,
-    "",
-    renderTimeline(tl),
+  const parts: string[] = [header, "", renderTimeline(tl)];
+  const win = renderWindowBreakdown(window);
+  if (win) parts.push("", win);
+  parts.push(
     "",
     renderSpikeTable(spikes),
     "",
@@ -114,5 +130,6 @@ export function renderReport(
     renderDeadWeight(items),
     "",
     renderSummary(session, tl),
-  ].join("\n");
+  );
+  return parts.join("\n");
 }
