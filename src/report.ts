@@ -54,7 +54,7 @@ export function renderCategoryBreakdown(breakdown: CategoryBreakdown[]): string 
 
 export function renderWindowBreakdown(wb: WindowBreakdown | null): string {
   if (!wb) return "";
-  const lines: string[] = [`Current context window (turn ${wb.turn} · ${formatTokens(wb.windowTokens)} tokens, est)`];
+  const lines: string[] = [`Current context window (turn ${wb.turn} · ${formatTokens(wb.windowTokens)} tokens)`];
   const max = Math.max(1, ...wb.rows.map((r) => r.tokens));
   const barWidth = 12;
   for (const r of wb.rows) {
