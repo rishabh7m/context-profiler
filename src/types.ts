@@ -76,3 +76,16 @@ export interface CategoryBreakdown {
   pct: number;
   note: string;
 }
+
+export interface WindowBreakdownRow {
+  label: string;
+  tokens: number;
+  pct: number;
+  note: string;
+}
+
+export interface WindowBreakdown {
+  turn: number;
+  windowTokens: number;
+  rows: WindowBreakdownRow[];
+}
