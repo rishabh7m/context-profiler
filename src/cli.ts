@@ -8,6 +8,7 @@ import { findSpikes } from "./attributor.js";
 import { findDeadWeight } from "./deadweight.js";
 import { computeCategoryBreakdown } from "./categories.js";
 import { computeWindowBreakdown } from "./windowbreakdown.js";
+import { computeInsights } from "./insights.js";
 import { renderReport } from "./report.js";
 
 export interface CliOptions {
@@ -83,10 +84,11 @@ export function main(argv: string[]): void {
     const session = parseTranscript(path);
     const tl = buildTimeline(session);
     const window = computeWindowBreakdown(session, tl);
+    const insights = computeInsights(session);
     const spikes = findSpikes(session, opts.top);
     const breakdown = computeCategoryBreakdown(session);
     const dead = findDeadWeight(session);
-    console.log(renderReport(session, tl, window, spikes, breakdown, dead));
+    console.log(renderReport(session, tl, window, insights, spikes, breakdown, dead));
   } catch (err) {
     console.error(`context-profiler: ${(err as Error).message}`);
     process.exitCode = 1;

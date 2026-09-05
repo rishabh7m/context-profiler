@@ -1,4 +1,4 @@
-import type { CategoryBreakdown, DeadWeightItem, ParsedSession, Spike, Timeline, WindowBreakdown } from "./types.js";
+import type { CategoryBreakdown, DeadWeightItem, Insights, ParsedSession, Spike, Timeline, WindowBreakdown } from "./types.js";
 
 export function formatTokens(n: number): string {
   if (n < 1000) return String(n);
@@ -67,6 +67,47 @@ export function renderWindowBreakdown(wb: WindowBreakdown | null): string {
   return lines.join("\n");
 }
 
+function formatDuration(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s}s`;
+  return `${Math.round(s / 60)}m`;
+}
+
+export function renderInsights(ins: Insights): string {
+  const lines: string[] = ["Insights", "", "  Slowest operations"];
+  if (ins.slowest.length === 0) {
+    lines.push("    (no timed tool activity)");
+  } else {
+    for (const r of ins.slowest) {
+      lines.push(`    ${r.name.padEnd(8)} ${formatDuration(r.totalMs)} · ${r.count} calls · avg ${formatDuration(r.avgMs)}`);
+      for (const t of r.topTargets) {
+        const times = t.count > 1 ? ` ×${t.count}` : "";
+        lines.push(`      └ ${t.key}   ${formatDuration(t.totalMs)}${times}`);
+      }
+    }
+  }
+  lines.push("", "  Repeated failures");
+  if (ins.failures.length === 0) {
+    lines.push("    (none)");
+  } else {
+    for (const f of ins.failures) {
+      const reason = f.reason ? `  "${f.reason}"` : "";
+      lines.push(`    ${f.name.padEnd(6)} ${f.key}   ${f.count}×${reason}   (turns ${f.turns.join(", ")})`);
+    }
+  }
+  lines.push("", "  Biggest token consumers");
+  if (ins.tokenHogs.length === 0) {
+    lines.push("    (none)");
+  } else {
+    for (const g of ins.tokenHogs) {
+      const times = g.count > 1 ? ` ×${g.count}` : "";
+      lines.push(`    ${g.name.padEnd(6)} ${g.key}   ${formatTokens(g.tokens)}${times}`);
+    }
+  }
+  for (const t of ins.takeaways) lines.push("", `  → ${t}`);
+  return lines.join("\n");
+}
+
 export function renderDeadWeight(items: DeadWeightItem[]): string {
   const lines: string[] = ["Dead weight (context with no evidence of use)"];
   if (items.length === 0) {
@@ -113,6 +154,7 @@ export function renderReport(
   session: ParsedSession,
   tl: Timeline,
   window: WindowBreakdown | null,
+  insights: Insights,
   spikes: Spike[],
   breakdown: CategoryBreakdown[],
   items: DeadWeightItem[],
@@ -122,6 +164,8 @@ export function renderReport(
   const win = renderWindowBreakdown(window);
   if (win) parts.push("", win);
   parts.push(
+    "",
+    renderInsights(insights),
     "",
     renderSpikeTable(spikes),
     "",

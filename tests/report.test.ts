@@ -7,6 +7,7 @@ import {
   renderReport,
   renderCategoryBreakdown,
   renderWindowBreakdown,
+  renderInsights,
 } from "../src/report.js";
 import { parseTranscript } from "../src/parser.js";
 import { buildTimeline } from "../src/timeline.js";
@@ -14,6 +15,7 @@ import { findSpikes } from "../src/attributor.js";
 import { findDeadWeight } from "../src/deadweight.js";
 import { computeCategoryBreakdown } from "../src/categories.js";
 import { computeWindowBreakdown } from "../src/windowbreakdown.js";
+import { computeInsights } from "../src/insights.js";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -58,14 +60,26 @@ describe("render blocks", () => {
       s,
       tl,
       computeWindowBreakdown(s, tl),
+      computeInsights(s),
       findSpikes(s),
       computeCategoryBreakdown(s),
       findDeadWeight(s),
     );
     expect(out).toContain("Context growth");
     expect(out).toContain("Current context window");
-    expect(out).toContain("Token spend by category");
+    expect(out).toContain("Insights");
     expect(out).toContain("Summary");
+  });
+});
+
+describe("insights rendering", () => {
+  it("renders slowest, failures, token consumers, and a takeaway", () => {
+    const s = parseTranscript(fixture("authoring-spike.jsonl"));
+    const out = renderInsights(computeInsights(s));
+    expect(out).toContain("Insights");
+    expect(out).toContain("Slowest operations");
+    expect(out).toContain("Repeated failures");
+    expect(out).toContain("Biggest token consumers");
   });
 });
 
