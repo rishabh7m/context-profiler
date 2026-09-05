@@ -1,4 +1,5 @@
-import type { CategoryBreakdown, DeadWeightItem, Insights, ParsedSession, Spike, Timeline, WindowBreakdown } from "./types.js";
+import { homedir } from "node:os";
+import type { CategoryBreakdown, CrossSessionReport, DeadWeightItem, Insights, ParsedSession, Spike, Timeline, WindowBreakdown } from "./types.js";
 
 export function formatTokens(n: number): string {
   if (n < 1000) return String(n);
@@ -105,6 +106,50 @@ export function renderInsights(ins: Insights): string {
     }
   }
   for (const t of ins.takeaways) lines.push("", `  → ${t}`);
+  return lines.join("\n");
+}
+
+function formatDurationLong(ms: number): string {
+  const totalSec = Math.round(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.round((totalSec % 3600) / 60);
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m`;
+  return `${totalSec}s`;
+}
+
+function homeRelative(p: string): string {
+  const home = homedir();
+  return p.startsWith(home) ? "~" + p.slice(home.length) : p;
+}
+
+export function renderCrossSession(r: CrossSessionReport): string {
+  const lines: string[] = [
+    `Across ${r.sessionCount} sessions · ${r.projectCount} projects · ${r.totalToolCalls} tool calls · ${formatDurationLong(r.totalMs)} tool time · ~${formatTokens(r.totalResultTokens)} tool-result tokens`,
+    "",
+    "Slowest operations (all sessions)",
+  ];
+  if (r.slowest.length === 0) lines.push("  (none)");
+  for (const s of r.slowest) {
+    lines.push(`  ${s.name.padEnd(8)} ${formatDurationLong(s.totalMs)} · ${s.count} calls · in ${s.sessions} sessions`);
+    for (const t of s.topTargets) lines.push(`    └ ${t.key}   ${formatDurationLong(t.totalMs)} · ${t.count}×`);
+  }
+  lines.push("", "Most frequent failures (all sessions)");
+  if (r.failures.length === 0) lines.push("  (none)");
+  for (const f of r.failures) {
+    const reason = f.reason ? `  "${f.reason}"` : "";
+    lines.push(`  ${f.name.padEnd(6)} ${f.key}   ${f.count}× across ${f.sessions} sessions${reason}`);
+  }
+  lines.push("", "Biggest token consumers (all sessions)");
+  if (r.tokenHogs.length === 0) lines.push("  (none)");
+  for (const g of r.tokenHogs) {
+    lines.push(`  ${g.name.padEnd(6)} ${g.key}   ${formatTokens(g.tokens)} · in ${g.sessions} sessions`);
+  }
+  lines.push("", "Heaviest sessions (drill in: context-profiler <path>)");
+  if (r.heaviest.length === 0) lines.push("  (none)");
+  r.heaviest.forEach((h, i) => {
+    lines.push(`  ${String(i + 1).padStart(2)}. ${formatTokens(h.peakTokens).padStart(6)} peak · ${String(h.turns).padStart(4)} turns   ${homeRelative(h.path)}`);
+  });
   return lines.join("\n");
 }
 

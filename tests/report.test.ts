@@ -8,7 +8,9 @@ import {
   renderCategoryBreakdown,
   renderWindowBreakdown,
   renderInsights,
+  renderCrossSession,
 } from "../src/report.js";
+import type { CrossSessionReport } from "../src/types.js";
 import { parseTranscript } from "../src/parser.js";
 import { buildTimeline } from "../src/timeline.js";
 import { findSpikes } from "../src/attributor.js";
@@ -113,5 +115,29 @@ describe("category breakdown rendering", () => {
     const spikes = findSpikes(s);
     const table = renderSpikeTable(spikes);
     expect(table).toContain("Authoring — wrote plan.md");
+  });
+});
+
+describe("cross-session rendering", () => {
+  it("renders the header, three rankings with session counts, and the heaviest leaderboard", () => {
+    const report: CrossSessionReport = {
+      sessionCount: 2,
+      projectCount: 2,
+      totalToolCalls: 2,
+      totalMs: 14000,
+      totalResultTokens: 3,
+      slowest: [{ name: "Bash", totalMs: 14000, count: 2, sessions: 2, topTargets: [{ key: "npm test", totalMs: 14000, count: 2 }] }],
+      failures: [{ name: "Bash", key: "npm test", count: 1, sessions: 1, reason: "exit 1" }],
+      tokenHogs: [{ name: "Bash", key: "npm test", tokens: 3, count: 2, sessions: 2 }],
+      heaviest: [{ path: "/root/projB/b.jsonl", peakTokens: 5000, turns: 1 }],
+    };
+    const out = renderCrossSession(report);
+    expect(out).toContain("Across 2 sessions · 2 projects");
+    expect(out).toContain("Slowest operations (all sessions)");
+    expect(out).toContain("in 2 sessions");
+    expect(out).toContain("Most frequent failures (all sessions)");
+    expect(out).toContain("across 1 sessions");
+    expect(out).toContain("Heaviest sessions");
+    expect(out).toContain("b.jsonl");
   });
 });

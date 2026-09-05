@@ -35,6 +35,11 @@ describe("parseArgs", () => {
   it("defaults latest to false and top to 5 with no args", () => {
     expect(parseArgs([])).toMatchObject({ latest: false, top: 5 });
   });
+
+  it("parses --all", () => {
+    expect(parseArgs(["--all"]).all).toBe(true);
+    expect(parseArgs([]).all).toBe(false);
+  });
 });
 
 describe("resolveTranscriptPath", () => {

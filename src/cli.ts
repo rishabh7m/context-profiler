@@ -9,11 +9,13 @@ import { findDeadWeight } from "./deadweight.js";
 import { computeCategoryBreakdown } from "./categories.js";
 import { computeWindowBreakdown } from "./windowbreakdown.js";
 import { computeInsights } from "./insights.js";
-import { renderReport } from "./report.js";
+import { findAllTranscripts, aggregateSessions } from "./crosssession.js";
+import { renderReport, renderCrossSession } from "./report.js";
 
 export interface CliOptions {
   path?: string;
   latest: boolean;
+  all: boolean;
   top: number;
 }
 
@@ -22,10 +24,11 @@ export function slugifyCwd(cwd: string): string {
 }
 
 export function parseArgs(argv: string[]): CliOptions {
-  const opts: CliOptions = { latest: false, top: 5 };
+  const opts: CliOptions = { latest: false, all: false, top: 5 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--latest") opts.latest = true;
+    else if (a === "--all") opts.all = true;
     else if (a === "--top") {
       const next = argv[i + 1];
       if (next !== undefined && !next.startsWith("--")) {
@@ -80,6 +83,12 @@ export function main(argv: string[]): void {
   const opts = parseArgs(argv);
   const projectsDir = join(homedir(), ".claude", "projects");
   try {
+    if (opts.all) {
+      const paths = findAllTranscripts(projectsDir);
+      if (paths.length === 0) throw new Error("no transcripts found in ~/.claude/projects");
+      console.log(renderCrossSession(aggregateSessions(paths)));
+      return;
+    }
     const path = resolveTranscriptPath(opts, projectsDir, process.cwd());
     const session = parseTranscript(path);
     const tl = buildTimeline(session);
