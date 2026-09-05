@@ -100,3 +100,33 @@ export interface WindowBreakdown {
   windowTokens: number;
   rows: WindowBreakdownRow[];
 }
+
+export interface ToolRollup {
+  name: string;
+  totalMs: number;
+  count: number;
+  avgMs: number;
+  topTargets: { key: string; totalMs: number; count: number }[];
+}
+
+export interface FailureGroup {
+  name: string;
+  key: string;
+  count: number;
+  reason: string;
+  turns: number[];
+}
+
+export interface TokenGroup {
+  name: string;
+  key: string;
+  tokens: number;
+  count: number;
+}
+
+export interface Insights {
+  slowest: ToolRollup[];
+  failures: FailureGroup[];
+  tokenHogs: TokenGroup[];
+  takeaways: string[];
+}
