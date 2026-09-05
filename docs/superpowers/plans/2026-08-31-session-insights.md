@@ -364,7 +364,7 @@ export function computeInsights(session: ParsedSession): Insights {
   const failMap = new Map<string, FailureGroup>();
   for (const c of calls) {
     if (!c.isError) continue;
-    const gk = `${c.name} ${c.key}`;
+    const gk = `${c.name}::${c.key}`;
     const g = failMap.get(gk) ?? { name: c.name, key: c.key, count: 0, reason: c.errorReason, turns: [] };
     g.count += 1;
     g.turns.push(c.turn);
@@ -376,7 +376,7 @@ export function computeInsights(session: ParsedSession): Insights {
   // Token consumers: group by name + key.
   const tokMap = new Map<string, TokenGroup>();
   for (const c of calls) {
-    const gk = `${c.name} ${c.key}`;
+    const gk = `${c.name}::${c.key}`;
     const g = tokMap.get(gk) ?? { name: c.name, key: c.key, tokens: 0, count: 0 };
     g.tokens += c.resultEstTokens;
     g.count += 1;
