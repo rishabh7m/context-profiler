@@ -20,6 +20,7 @@ import { computeWindowBreakdown } from "../src/windowbreakdown.js";
 import { computeInsights } from "../src/insights.js";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { homedir } from "node:os";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (n: string) => join(here, "fixtures", n);
@@ -129,7 +130,7 @@ describe("cross-session rendering", () => {
       slowest: [{ name: "Bash", totalMs: 14000, count: 2, sessions: 2, topTargets: [{ key: "npm test", totalMs: 14000, count: 2 }] }],
       failures: [{ name: "Bash", key: "npm test", count: 1, sessions: 1, reason: "exit 1" }],
       tokenHogs: [{ name: "Bash", key: "npm test", tokens: 3, count: 2, sessions: 2 }],
-      heaviest: [{ path: "/root/projB/b.jsonl", peakTokens: 5000, turns: 1 }],
+      heaviest: [{ path: join(homedir(), "projB", "b.jsonl"), peakTokens: 5000, turns: 1 }],
     };
     const out = renderCrossSession(report);
     expect(out).toContain("Across 2 sessions · 2 projects");
@@ -138,6 +139,25 @@ describe("cross-session rendering", () => {
     expect(out).toContain("Most frequent failures (all sessions)");
     expect(out).toContain("across 1 sessions");
     expect(out).toContain("Heaviest sessions");
-    expect(out).toContain("b.jsonl");
+    expect(out).toContain("~/projB/b.jsonl");
+  });
+
+  it("formats duration boundaries in the header", () => {
+    const base: CrossSessionReport = {
+      sessionCount: 1,
+      projectCount: 1,
+      totalToolCalls: 0,
+      totalMs: 0,
+      totalResultTokens: 0,
+      slowest: [],
+      failures: [],
+      tokenHogs: [],
+      heaviest: [],
+    };
+    const hourReport: CrossSessionReport = { ...base, totalMs: 3600000 };
+    expect(renderCrossSession(hourReport)).toContain("1h 0m");
+
+    const minuteReport: CrossSessionReport = { ...base, totalMs: 60000 };
+    expect(renderCrossSession(minuteReport)).toContain("1m");
   });
 });

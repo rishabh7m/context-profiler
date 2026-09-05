@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { findAllTranscripts, aggregateSessions } from "../src/crosssession.js";
+import { renderCrossSession } from "../src/report.js";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -70,5 +71,12 @@ describe("aggregateSessions", () => {
   it("skips unreadable paths without throwing", () => {
     const rep = aggregateSessions([join(root, "does-not-exist.jsonl"), ...paths]);
     expect(rep.sessionCount).toBe(2);
+  });
+
+  it("runs the full discover -> aggregate -> render pipeline", () => {
+    const out = renderCrossSession(aggregateSessions(findAllTranscripts(root)));
+    expect(out).toContain("Across 2 sessions");
+    expect(out).toContain("Slowest operations (all sessions)");
+    expect(out).toContain("in 2 sessions");
   });
 });
