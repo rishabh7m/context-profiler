@@ -32,6 +32,11 @@ each spike, and what you're carrying that shows no evidence of use.
   (cumulative — everything ever introduced), this sums to the measured current window,
   so it answers "what's eating my limit right now." Content rows are estimates; the
   window total and baseline are measured/derived from it.
+- **Insights** — actionable "top offenders" for the session: **slowest operations**
+  by wall-clock (tool type rollup + the specific commands/files/subagents within),
+  **repeated failures** grouped with their error reason and turn numbers, and the
+  **biggest token consumers** by operation. Leads with a one-line takeaway when one
+  clearly applies (e.g. "Subagents are 80% of your wall-clock").
 - **Dead weight** — redundant re-reads (`precise`) and files read then never
   referenced again (`est`).
 
