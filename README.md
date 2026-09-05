@@ -9,6 +9,7 @@ each spike, and what you're carrying that shows no evidence of use.
     npx context-profiler <path/to.jsonl>    # a specific transcript
     npx context-profiler --latest           # newest session across all projects
     npx context-profiler --top 10           # show top N spikes (default 5)
+    npx context-profiler --all              # roll up insights across ALL your sessions
 
 ## What it reports
 
@@ -39,6 +40,11 @@ each spike, and what you're carrying that shows no evidence of use.
   clearly applies (e.g. "Subagents are 80% of your wall-clock").
 - **Dead weight** — redundant re-reads (`precise`) and files read then never
   referenced again (`est`).
+- **Cross-session rollup (`--all`)** — scans every transcript in `~/.claude/projects`
+  and rolls up the insights across your whole history: slowest operations, most
+  frequent failures, and biggest token consumers (each with an "in N sessions" count
+  so pervasive problems stand out), plus a **heaviest sessions** leaderboard with
+  copy-pasteable paths to drill into the worst offenders.
 
 Transcripts live in `~/.claude/projects/<slug>/*.jsonl`. Sidechain (subagent) turns
 are excluded from the timeline and counted separately.
