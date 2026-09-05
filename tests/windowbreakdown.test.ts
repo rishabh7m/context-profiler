@@ -18,7 +18,7 @@ function turn(index: number, contextTokens: number, enteringBlocks: ContentBlock
 }
 
 function session(turns: AssistantTurn[]): ParsedSession {
-  return { sessionName: "s", eventCount: 0, sidechainTurnCount: 0, turns };
+  return { sessionName: "s", eventCount: 0, sidechainTurnCount: 0, turns, toolCalls: [] };
 }
 
 function timeline(series: number[], compactions: number[]): Timeline {

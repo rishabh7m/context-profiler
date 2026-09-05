@@ -39,11 +39,22 @@ export interface AssistantTurn {
   enteringBlocks: ContentBlock[]; // content that entered context since the previous turn
 }
 
+export interface ToolCall {
+  name: string;
+  key: string;
+  turn: number;
+  durationMs: number | null;
+  isError: boolean;
+  errorReason: string;
+  resultEstTokens: number;
+}
+
 export interface ParsedSession {
   sessionName: string;
   eventCount: number; // count of relevant (user/assistant) events
   turns: AssistantTurn[]; // main-chain assistant turns with usage
   sidechainTurnCount: number;
+  toolCalls: ToolCall[];
 }
 
 export interface Timeline {

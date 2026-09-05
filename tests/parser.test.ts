@@ -189,3 +189,26 @@ describe("output blocks attribute by activity", () => {
     expect(s.turns[2].enteringBlocks.some((b) => b.kind === "model_output")).toBe(false);
   });
 });
+
+describe("tool call capture", () => {
+  it("records duration, failure, key, and turn per tool call", () => {
+    const lines = [
+      JSON.stringify({ type: "assistant", isSidechain: false, timestamp: "2026-08-31T10:00:00.000Z", message: { usage: { input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 5 }, content: [{ type: "tool_use", id: "b1", name: "Bash", input: { command: "npm test" } }] } }),
+      JSON.stringify({ type: "user", timestamp: "2026-08-31T10:00:12.000Z", message: { content: [{ type: "tool_result", tool_use_id: "b1", content: "ok" }] } }),
+      JSON.stringify({ type: "assistant", isSidechain: false, timestamp: "2026-08-31T10:00:20.000Z", message: { usage: { input_tokens: 5, cache_creation_input_tokens: 0, cache_read_input_tokens: 50, output_tokens: 5 }, content: [{ type: "tool_use", id: "e1", name: "Edit", input: { file_path: "/repo/auth.ts" } }] } }),
+      JSON.stringify({ type: "user", timestamp: "2026-08-31T10:00:22.000Z", message: { content: [{ type: "tool_result", tool_use_id: "e1", is_error: true, content: "String to replace not found in file" }] } }),
+    ];
+    const s = parseLines(lines);
+    expect(s.toolCalls).toHaveLength(2);
+    const bash = s.toolCalls.find((c) => c.name === "Bash")!;
+    expect(bash.key).toBe("npm test");
+    expect(bash.durationMs).toBe(12000);
+    expect(bash.isError).toBe(false);
+    expect(bash.turn).toBe(0);
+    const edit = s.toolCalls.find((c) => c.name === "Edit")!;
+    expect(edit.key).toBe("auth.ts");
+    expect(edit.isError).toBe(true);
+    expect(edit.errorReason).toContain("String to replace not found");
+    expect(edit.turn).toBe(1);
+  });
+});

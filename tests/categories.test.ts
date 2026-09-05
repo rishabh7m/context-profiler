@@ -72,6 +72,7 @@ describe("computeCategoryBreakdown activity split", () => {
       sessionName: "s",
       eventCount: 0,
       sidechainTurnCount: 0,
+      toolCalls: [],
       turns: [
         turn({
           usage: { input: 0, cacheCreation: 0, cacheRead: 0, output: 10000 },
@@ -92,6 +93,7 @@ describe("computeCategoryBreakdown", () => {
       sessionName: "s",
       eventCount: 0,
       sidechainTurnCount: 0,
+      toolCalls: [],
       turns: [
         // Turn authoring a big file: output=10000, reasoning text 100 chars, authored 900 chars => 10% reasoning / 90% authoring
         turn({
@@ -124,6 +126,7 @@ describe("computeCategoryBreakdown", () => {
       sessionName: "s",
       eventCount: 0,
       sidechainTurnCount: 0,
+      toolCalls: [],
       turns: [turn({ usage: { input: 0, cacheCreation: 0, cacheRead: 0, output: 300 } })],
     };
     const b = computeCategoryBreakdown(session);

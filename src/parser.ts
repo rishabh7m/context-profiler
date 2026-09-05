@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { categorizeToolResult, labelFor, outputComponents } from "./categories.js";
-import type { AssistantTurn, ContentBlock, ParsedSession, ToolUseRef, TurnUsage } from "./types.js";
+import { toolKey } from "./insights.js";
+import type { AssistantTurn, ContentBlock, ParsedSession, ToolCall, ToolUseRef, TurnUsage } from "./types.js";
 
 const RELEVANT = new Set(["user", "assistant"]);
 
@@ -43,6 +44,8 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
   let eventCount = 0;
   let sidechainTurnCount = 0;
   let index = 0;
+  const toolCalls: ToolCall[] = [];
+  const callStart = new Map<string, { name: string; input: Record<string, unknown>; startTs?: string; turn: number }>();
 
   for (const raw of lines) {
     const trimmed = raw.trim();
@@ -66,6 +69,23 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
           if (b?.type === "tool_result") {
             const src = toolById.get(b.tool_use_id);
             const text = resultText(b.content);
+            const start = callStart.get(b.tool_use_id);
+            if (start) {
+              const startMs = start.startTs ? Date.parse(start.startTs) : NaN;
+              const endMs = ev.timestamp ? Date.parse(ev.timestamp) : NaN;
+              const durationMs = Number.isFinite(startMs) && Number.isFinite(endMs) ? endMs - startMs : null;
+              const isError = b.is_error === true;
+              toolCalls.push({
+                name: start.name,
+                key: toolKey(start.name, start.input),
+                turn: start.turn,
+                durationMs,
+                isError,
+                errorReason: isError ? text.replace(/\s+/g, " ").trim().slice(0, 80) : "",
+                resultEstTokens: estTokens(text.length),
+              });
+              callStart.delete(b.tool_use_id);
+            }
             pending.push({
               kind: "tool_result",
               category: categorizeToolResult(src?.name),
@@ -101,6 +121,7 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
           const ref = { id: b.id, name: b.name, input: (b.input ?? {}) as Record<string, unknown> };
           toolUses.push(ref);
           toolById.set(b.id, { name: b.name, input: ref.input });
+          callStart.set(b.id, { name: b.name, input: ref.input, startTs: ev.timestamp, turn: index });
         } else if (b?.type === "text" && typeof b.text === "string") {
           text += b.text + "\n";
         }
@@ -124,7 +145,19 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
     pending = [];
   }
 
-  return { sessionName, eventCount, turns, sidechainTurnCount };
+  for (const [, start] of callStart) {
+    toolCalls.push({
+      name: start.name,
+      key: toolKey(start.name, start.input),
+      turn: start.turn,
+      durationMs: null,
+      isError: false,
+      errorReason: "",
+      resultEstTokens: 0,
+    });
+  }
+
+  return { sessionName, eventCount, turns, sidechainTurnCount, toolCalls };
 }
 
 export function parseTranscript(filePath: string): ParsedSession {
