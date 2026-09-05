@@ -130,3 +130,45 @@ export interface Insights {
   tokenHogs: TokenGroup[];
   takeaways: string[];
 }
+
+export interface CrossToolRollup {
+  name: string;
+  totalMs: number;
+  count: number;
+  sessions: number;
+  topTargets: { key: string; totalMs: number; count: number }[];
+}
+
+export interface CrossFailureGroup {
+  name: string;
+  key: string;
+  count: number;
+  sessions: number;
+  reason: string;
+}
+
+export interface CrossTokenGroup {
+  name: string;
+  key: string;
+  tokens: number;
+  count: number;
+  sessions: number;
+}
+
+export interface SessionSummary {
+  path: string;
+  peakTokens: number;
+  turns: number;
+}
+
+export interface CrossSessionReport {
+  sessionCount: number;
+  projectCount: number;
+  totalToolCalls: number;
+  totalMs: number;
+  totalResultTokens: number;
+  slowest: CrossToolRollup[];
+  failures: CrossFailureGroup[];
+  tokenHogs: CrossTokenGroup[];
+  heaviest: SessionSummary[];
+}
