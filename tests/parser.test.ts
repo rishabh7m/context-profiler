@@ -238,3 +238,53 @@ describe("image estimation", () => {
     expect(s.toolCalls[0].resultEstTokens).toBe(110);
   });
 });
+
+describe("parseLines real-transcript shapes", () => {
+  const asst = (id: string | undefined, content: unknown[], usage = { input_tokens: 100, output_tokens: 20 }, model = "claude-x") =>
+    line({ type: "assistant", message: { id, model, usage, content } });
+
+  it("merges split assistant events sharing message.id into one turn; interleaved results go to the next turn", () => {
+    const s = parseLines([
+      asst("m1", [{ type: "text", text: "plan" }]),
+      asst("m1", [{ type: "tool_use", id: "a", name: "Read", input: { file_path: "/r/a.ts" } }]),
+      line({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "a", content: "A".repeat(40) }] } }),
+      asst("m1", [{ type: "tool_use", id: "b", name: "Read", input: { file_path: "/r/b.ts" } }]),
+      line({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "b", content: "B".repeat(80) }] } }),
+      asst("m2", [{ type: "text", text: "done" }], { input_tokens: 300, output_tokens: 5 }),
+    ]);
+    expect(s.turns).toHaveLength(2);
+    expect(s.turns[0].toolUses.map((t) => t.id)).toEqual(["a", "b"]);
+    expect(s.turns[0].text).toContain("plan");
+    expect(s.turns[0].enteringBlocks.some((b) => b.kind === "tool_result")).toBe(false);
+    expect(s.turns[1].enteringBlocks.filter((b) => b.kind === "tool_result").map((b) => b.toolUseId)).toEqual(["a", "b"]);
+    expect(s.toolCalls.map((c) => c.turn)).toEqual([0, 0]);
+  });
+
+  it("keeps events without message.id as separate turns", () => {
+    const s = parseLines([asst(undefined, [{ type: "text", text: "a" }]), asst(undefined, [{ type: "text", text: "b" }])]);
+    expect(s.turns).toHaveLength(2);
+  });
+
+  it("skips synthetic and zero-usage assistant events without consuming pending content", () => {
+    const s = parseLines([
+      asst("m1", [{ type: "text", text: "x" }]),
+      line({ type: "user", message: { content: "hi there" } }),
+      asst("syn", [{ type: "text", text: "No response requested." }], { input_tokens: 0, output_tokens: 0 }, "<synthetic>"),
+      asst("m2", [{ type: "text", text: "y" }], { input_tokens: 120, output_tokens: 3 }),
+    ]);
+    expect(s.turns.map((t) => t.contextTokens)).toEqual([100, 120]);
+    expect(s.turns[1].enteringBlocks.some((b) => b.label === "user message")).toBe(true);
+  });
+
+  it("records compact_boundary events and labels compaction summaries", () => {
+    const s = parseLines([
+      asst("m1", [{ type: "text", text: "x" }], { input_tokens: 300000, output_tokens: 1 }),
+      line({ type: "system", subtype: "compact_boundary", compactMetadata: { preTokens: 300000, postTokens: 30000 } }),
+      line({ type: "user", isCompactSummary: true, message: { content: "This session is being continued..." } }),
+      asst("m2", [{ type: "text", text: "y" }], { input_tokens: 30000, output_tokens: 1 }),
+      line({ type: "system", subtype: "compact_boundary" }),
+    ]);
+    expect(s.compactionTurns).toEqual([1]);
+    expect(s.turns[1].enteringBlocks.find((b) => b.kind === "user_text")?.label).toBe("compaction summary");
+  });
+});

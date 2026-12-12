@@ -4,9 +4,11 @@ const DROP_RATIO = 0.8; // context below 80% of previous = compaction
 
 export function buildTimeline(session: ParsedSession): Timeline {
   const series = session.turns.map((t) => t.contextTokens);
-  const compactions: number[] = [];
-  for (let i = 1; i < series.length; i++) {
-    if (series[i] < series[i - 1] * DROP_RATIO) compactions.push(i);
+  const compactions: number[] = session.compactionTurns?.length ? [...session.compactionTurns] : [];
+  if (!compactions.length) {
+    for (let i = 1; i < series.length; i++) {
+      if (series[i] < series[i - 1] * DROP_RATIO) compactions.push(i);
+    }
   }
   let peakTurn = 0;
   let peakTokens = 0;

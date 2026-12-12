@@ -23,3 +23,12 @@ describe("buildTimeline", () => {
     expect(t.peak.tokens).toBe(60000);
   });
 });
+
+describe("buildTimeline recorded compactions", () => {
+  it("uses recorded compaction turns when present instead of the drop heuristic", () => {
+    const session = { sessionName: "s", eventCount: 0, sidechainTurnCount: 0, toolCalls: [],
+      turns: [100, 200, 190, 50].map((c, i) => ({ index: i, contextTokens: c, usage: { input: c, cacheCreation: 0, cacheRead: 0, output: 0 }, toolUses: [], text: "", enteringBlocks: [] })),
+      compactionTurns: [2] };
+    expect(buildTimeline(session).compactions).toEqual([2]);
+  });
+});

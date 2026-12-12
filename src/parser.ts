@@ -59,6 +59,8 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
   let sidechainTurnCount = 0;
   let index = 0;
   const toolCalls: ToolCall[] = [];
+  const compactionTurns: number[] = [];
+  let lastMsgId: string | undefined;
   const callStart = new Map<string, { name: string; input: Record<string, unknown>; startTs?: string; turn: number }>();
 
   for (const raw of lines) {
@@ -70,13 +72,25 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
     } catch {
       continue;
     }
+    if (ev?.type === "system" && ev.subtype === "compact_boundary") {
+      if (!compactionTurns.includes(turns.length)) compactionTurns.push(turns.length);
+      continue;
+    }
     if (!RELEVANT.has(ev?.type)) continue;
 
     if (ev.type === "user") {
       if (ev.isSidechain) continue; // don't buffer sidechain content, don't count it
       eventCount++;
       const content = ev.message?.content;
-      if (typeof content === "string") {
+      if (ev.isCompactSummary === true) {
+        const summary =
+          typeof content === "string"
+            ? content
+            : Array.isArray(content)
+              ? content.map((b: any) => (b?.type === "text" && typeof b.text === "string" ? b.text : "")).join("")
+              : "";
+        pending.push({ kind: "user_text", category: "Conversation", label: "compaction summary", chars: summary.length, estTokens: estTokens(summary.length) });
+      } else if (typeof content === "string") {
         pending.push({ kind: "user_text", category: "Conversation", label: "user message", chars: content.length, estTokens: estTokens(content.length) });
       } else if (Array.isArray(content)) {
         for (const b of content) {
@@ -127,8 +141,15 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
     }
     const usage = ev.message?.usage;
     if (!usage) continue;
+    const synthUsage =
+      (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
+    if (ev.message?.model === "<synthetic>" || synthUsage === 0) continue;
     eventCount++;
     const content = ev.message?.content;
+    const msgId: string | undefined = ev.message?.id || undefined;
+    const merge = !!msgId && msgId === lastMsgId && turns.length > 0;
+    lastMsgId = msgId;
+    const turnIdx = merge ? turns.length - 1 : index;
 
     const toolUses: ToolUseRef[] = [];
     let text = "";
@@ -138,7 +159,7 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
           const ref = { id: b.id, name: b.name, input: (b.input ?? {}) as Record<string, unknown> };
           toolUses.push(ref);
           toolById.set(b.id, { name: b.name, input: ref.input });
-          callStart.set(b.id, { name: b.name, input: ref.input, startTs: ev.timestamp, turn: index });
+          callStart.set(b.id, { name: b.name, input: ref.input, startTs: ev.timestamp, turn: turnIdx });
         } else if (b?.type === "text" && typeof b.text === "string") {
           text += b.text + "\n";
         }
@@ -150,6 +171,15 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
       cacheRead: usage.cache_read_input_tokens ?? 0,
       output: usage.output_tokens ?? 0,
     };
+    if (merge) {
+      const t = turns[turns.length - 1];
+      t.toolUses.push(...toolUses);
+      t.text += text;
+      t.usage = u;
+      t.contextTokens = u.input + u.cacheCreation + u.cacheRead;
+      prevOutputBlocks = buildOutputBlocks(t.text, t.toolUses);
+      continue;
+    }
     turns.push({
       index: index++,
       contextTokens: u.input + u.cacheCreation + u.cacheRead,
@@ -174,7 +204,8 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
     });
   }
 
-  return { sessionName, eventCount, turns, sidechainTurnCount, toolCalls };
+  const recorded = compactionTurns.filter((t) => t < turns.length);
+  return { sessionName, eventCount, turns, sidechainTurnCount, toolCalls, compactionTurns: recorded };
 }
 
 export function parseTranscript(filePath: string): ParsedSession {

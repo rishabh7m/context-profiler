@@ -55,6 +55,7 @@ export interface ParsedSession {
   turns: AssistantTurn[]; // main-chain assistant turns with usage
   sidechainTurnCount: number;
   toolCalls: ToolCall[];
+  compactionTurns?: number[]; // turn indices where a recorded compaction took effect
 }
 
 export interface Timeline {
