@@ -37,6 +37,7 @@ export interface AssistantTurn {
   usage: TurnUsage;
   toolUses: ToolUseRef[];
   text: string; // concatenated text blocks
+  thinking?: string; // concatenated thinking blocks (output-only; not kept in later context)
   enteringBlocks: ContentBlock[]; // content that entered context since the previous turn
 }
 

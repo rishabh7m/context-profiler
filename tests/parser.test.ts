@@ -308,3 +308,18 @@ describe("pdf document estimation", () => {
     expect(s.toolCalls[0].resultEstTokens).toBe(6010);
   });
 });
+
+describe("thinking blocks", () => {
+  it("collects thinking text per turn, merging split parts, without adding a model_output block", () => {
+    const s = parseLines([
+      line({ type: "assistant", message: { id: "m1", usage: { input_tokens: 10, output_tokens: 50 }, content: [{ type: "thinking", thinking: "abc" }] } }),
+      line({ type: "assistant", message: { id: "m1", usage: { input_tokens: 10, output_tokens: 60 }, content: [{ type: "thinking", thinking: "def" }, { type: "text", text: "hi" }] } }),
+      line({ type: "user", message: { content: "next" } }),
+      line({ type: "assistant", message: { id: "m2", usage: { input_tokens: 20, output_tokens: 5 }, content: [{ type: "text", text: "ok" }] } }),
+    ]);
+    expect(s.turns[0].thinking).toBe("abc\ndef\n");
+    const out = s.turns[1].enteringBlocks.filter((b) => b.kind === "model_output");
+    expect(out).toHaveLength(1);
+    expect(out[0].chars).toBe(2); // only "hi", thinking not carried forward
+  });
+});

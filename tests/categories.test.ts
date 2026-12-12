@@ -168,3 +168,20 @@ describe("MCP category", () => {
     );
   });
 });
+
+describe("thinking attribution", () => {
+  it("counts thinking chars toward Reasoning, not tool inputs", () => {
+    const comps = outputComponents("", [], "x".repeat(300));
+    expect(comps).toEqual([{ category: "Reasoning", label: "planning & explanation", chars: 300 }]);
+    const t = turn({
+      thinking: "t".repeat(300),
+      usage: { input: 0, cacheCreation: 0, cacheRead: 0, output: 110 },
+      toolUses: [{ id: "a", name: "Bash", input: { command: "c".repeat(30) } }],
+    });
+    const by = Object.fromEntries(computeCategoryBreakdown({ sessionName: "s", eventCount: 1, sidechainTurnCount: 0, toolCalls: [], turns: [t] }).map((r) => [r.category, r.tokens]));
+    expect(by.Reasoning).toBeGreaterThanOrEqual(94);
+    expect(by.Reasoning).toBeLessThanOrEqual(100);
+    expect(by.Execution).toBeGreaterThanOrEqual(10);
+    expect(by.Execution).toBeLessThanOrEqual(16);
+  });
+});

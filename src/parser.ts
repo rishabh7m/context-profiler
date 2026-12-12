@@ -169,6 +169,7 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
 
     const toolUses: ToolUseRef[] = [];
     let text = "";
+    let thinking = "";
     if (Array.isArray(content)) {
       for (const b of content) {
         if (b?.type === "tool_use") {
@@ -178,6 +179,8 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
           callStart.set(b.id, { name: b.name, input: ref.input, startTs: ev.timestamp, turn: turnIdx });
         } else if (b?.type === "text" && typeof b.text === "string") {
           text += b.text + "\n";
+        } else if (b?.type === "thinking" && typeof b.thinking === "string") {
+          thinking += b.thinking + "\n";
         }
       }
     }
@@ -191,6 +194,7 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
       const t = turns[turns.length - 1];
       t.toolUses.push(...toolUses);
       t.text += text;
+      if (thinking) t.thinking = (t.thinking ?? "") + thinking;
       t.usage = u;
       t.contextTokens = u.input + u.cacheCreation + u.cacheRead;
       prevOutputBlocks = buildOutputBlocks(t.text, t.toolUses);
@@ -202,6 +206,7 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
       usage: u,
       toolUses,
       text,
+      ...(thinking ? { thinking } : {}),
       enteringBlocks: [...prevOutputBlocks, ...pending],
     });
     prevOutputBlocks = buildOutputBlocks(text, toolUses);

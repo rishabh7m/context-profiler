@@ -119,10 +119,10 @@ export interface OutputComponent {
 // Split an assistant turn's generated output into components, each attributed to the
 // activity it belongs to: text -> Reasoning, a Write body -> Authoring, a Task prompt
 // -> Subagent, a Bash command -> Execution, and so on.
-export function outputComponents(text: string, toolUses: ToolUseRef[]): OutputComponent[] {
+export function outputComponents(text: string, toolUses: ToolUseRef[], thinking = ""): OutputComponent[] {
   const comps: OutputComponent[] = [];
-  const trimmed = text.trim();
-  if (trimmed.length > 0) comps.push({ category: "Reasoning", label: "planning & explanation", chars: trimmed.length });
+  const reasoningChars = text.trim().length + thinking.trim().length;
+  if (reasoningChars > 0) comps.push({ category: "Reasoning", label: "planning & explanation", chars: reasoningChars });
   for (const tu of toolUses) {
     const category = categorizeToolUse(tu.name);
     const chars = outputChars(tu.name, tu.input);
@@ -147,7 +147,7 @@ export function computeCategoryBreakdown(session: ParsedSession): CategoryBreakd
     // Model output (this turn generated) — anchored to measured output_tokens.
     const out = turn.usage.output;
     if (out > 0) {
-      const comps = outputComponents(turn.text, turn.toolUses);
+      const comps = outputComponents(turn.text, turn.toolUses, turn.thinking ?? "");
       const base = comps.reduce((sum, c) => sum + c.chars, 0);
       if (base > 0) {
         for (const c of comps) totals[c.category] += Math.round(out * (c.chars / base));
