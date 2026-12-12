@@ -1,14 +1,10 @@
 import { basename } from "node:path";
+import { stripCdPrefix } from "./categories.js";
 import type { FailureGroup, Insights, ParsedSession, TokenGroup, ToolCall, ToolRollup } from "./types.js";
 
 export function toolKey(_name: string, input: Record<string, unknown>): string {
   if (typeof input.command === "string") {
-    let cmd = input.command.replace(/\s+/g, " ").trim();
-    for (;;) {
-      const stripped = cmd.replace(/^cd\s+\S+\s*(?:&&|;)\s*/, "");
-      if (stripped === cmd || stripped === "") break;
-      cmd = stripped;
-    }
+    const cmd = stripCdPrefix(input.command);
     return cmd.slice(0, 40);
   }
   if (typeof input.file_path === "string") return basename(input.file_path);

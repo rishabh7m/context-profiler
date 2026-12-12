@@ -77,11 +77,22 @@ export function authoringLabel(name: string, input: Record<string, unknown>): st
   return name;
 }
 
+// Strip leading `cd <dir> &&` / `cd <dir>;` prefixes and collapse whitespace.
+export function stripCdPrefix(command: string): string {
+  let cmd = command.replace(/\s+/g, " ").trim();
+  for (;;) {
+    const stripped = cmd.replace(/^cd\s+\S+\s*(?:&&|;)\s*/, "");
+    if (stripped === cmd || stripped === "") break;
+    cmd = stripped;
+  }
+  return cmd;
+}
+
 export function labelFor(name: string | undefined, input: Record<string, unknown> | undefined): string {
   if (!name) return "tool result";
   name = displayToolName(name);
   if (input && typeof input.file_path === "string") return `${name} ${basename(input.file_path)}`;
-  if (input && typeof input.command === "string") return `${name} "${String(input.command).slice(0, 40)}"`;
+  if (input && typeof input.command === "string") return `${name} "${stripCdPrefix(input.command).slice(0, 40)}"`;
   return name;
 }
 

@@ -18,6 +18,12 @@ function turn(partial: Partial<AssistantTurn>): AssistantTurn {
   };
 }
 
+describe("labelFor cd stripping", () => {
+  it("strips a leading cd prefix from Bash command labels", () => {
+    expect(labelFor("Bash", { command: "cd /a/b && npm test" })).toBe('Bash "npm test"');
+  });
+});
+
 describe("categorizeToolResult", () => {
   it("maps tool names to categories, authoring-tool results to Other, unknown to Other", () => {
     expect(categorizeToolResult("Read")).toBe("Ingestion");
