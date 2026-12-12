@@ -98,6 +98,19 @@ describe("current window rendering", () => {
     expect(out).toContain("in context now (measured)");
   });
 
+  it("renders an Untracked row with its note", () => {
+    const out = renderWindowBreakdown({
+      turn: 5,
+      windowTokens: 30000,
+      rows: [
+        { label: "System & tools", tokens: 20000, pct: 67, note: "system prompt + tool schemas" },
+        { label: "Untracked", tokens: 10000, pct: 33, note: "attachments, reminders, preserved messages" },
+      ],
+    } as any);
+    expect(out).toContain("Untracked");
+    expect(out).toContain("attachments, reminders, preserved messages");
+  });
+
   it("renders empty string for a null window breakdown", () => {
     expect(renderWindowBreakdown(null)).toBe("");
   });

@@ -51,7 +51,11 @@ export function computeWindowBreakdown(session: ParsedSession, timeline: Timelin
     tokens: Math.round(totals[c] * scale),
     note: "",
   }));
-  raw.push({ label: "System & tools", tokens: Math.round(baseline), note: "system prompt + tool schemas" });
+  // The residual is not all fixed overhead: cap "System & tools" at the turn-0 context and
+  // report the remainder honestly as untracked (attachments, reminders, preserved messages).
+  const system = Math.min(baseline, Math.max(0, timeline.fixedOverhead));
+  raw.push({ label: "System & tools", tokens: Math.round(system), note: "system prompt + tool schemas" });
+  raw.push({ label: "Untracked", tokens: Math.round(baseline - system), note: "attachments, reminders, preserved messages" });
 
   const rows: WindowBreakdownRow[] = raw
     .filter((r) => r.tokens > 0)

@@ -39,7 +39,9 @@ describe("computeWindowBreakdown", () => {
     expect(by.Conversation).toBe(500);
     expect(by.Ingestion).toBe(4000);
     expect(by.Reasoning).toBe(2000);
-    expect(by["System & tools"]).toBe(23500); // 30000 - (500+4000+2000)
+    expect(by["System & tools"]).toBe(20000); // capped at turn-0 context (fixedOverhead)
+    expect(by.Untracked).toBe(3500); // 30000 - 6500 content - 20000 system
+    expect(wb.rows.find((r) => r.label === "Untracked")!.note).toBe("attachments, reminders, preserved messages");
     expect(wb.rows.reduce((sum, r) => sum + r.tokens, 0)).toBe(30000); // rows total the window
     expect(wb.rows[0].label).toBe("System & tools"); // sorted desc
   });
@@ -56,6 +58,7 @@ describe("computeWindowBreakdown", () => {
     expect(by.Conversation).toBe(1000);
     expect(by.Execution).toBe(2000);
     expect(by["System & tools"]).toBe(12000); // 15000 - 3000
+    expect(by.Untracked).toBeUndefined(); // residual fits under fixedOverhead
   });
 
   it("scales content down to fit when estimates exceed the measured window", () => {
