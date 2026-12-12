@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { categorizeToolResult, displayToolName, labelFor, outputComponents } from "./categories.js";
+import { documentTokens } from "./documents.js";
 import { imageTokens } from "./images.js";
 import { toolKey } from "./insights.js";
 import type { AssistantTurn, ContentBlock, ParsedSession, ToolCall, ToolUseRef, TurnUsage } from "./types.js";
@@ -15,25 +16,36 @@ interface ResultParts {
   text: string;
   imageTokens: number;
   imageCount: number;
+  docTokens: number;
+  docCount: number;
+  docPages: number;
 }
 
 function resultParts(content: unknown): ResultParts {
-  if (typeof content === "string") return { text: content, imageTokens: 0, imageCount: 0 };
+  if (typeof content === "string") return { text: content, imageTokens: 0, imageCount: 0, docTokens: 0, docCount: 0, docPages: 0 };
   if (Array.isArray(content)) {
     let text = "";
     let tokens = 0;
     let count = 0;
+    let docTokens = 0;
+    let docCount = 0;
+    let docPages = 0;
     for (const b of content as any[]) {
       if (b && b.type === "image") {
         tokens += imageTokens(b.source);
         count++;
+      } else if (b && b.type === "document") {
+        const d = documentTokens(b.source);
+        docTokens += d.tokens;
+        docPages += d.pages;
+        docCount++;
       } else {
         text += b && typeof b.text === "string" ? b.text : typeof b === "string" ? b : JSON.stringify(b);
       }
     }
-    return { text, imageTokens: tokens, imageCount: count };
+    return { text, imageTokens: tokens, imageCount: count, docTokens, docCount, docPages };
   }
-  return { text: JSON.stringify(content ?? ""), imageTokens: 0, imageCount: 0 };
+  return { text: JSON.stringify(content ?? ""), imageTokens: 0, imageCount: 0, docTokens: 0, docCount: 0, docPages: 0 };
 }
 
 const OUTPUT_BLOCK_CATEGORIES = new Set<string>(["Reasoning", "Authoring", "Subagent"]);
@@ -96,8 +108,8 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
         for (const b of content) {
           if (b?.type === "tool_result") {
             const src = toolById.get(b.tool_use_id);
-            const { text, imageTokens: imgTok, imageCount } = resultParts(b.content);
-            const tokens = estTokens(text.length) + imgTok;
+            const { text, imageTokens: imgTok, imageCount, docTokens, docCount, docPages } = resultParts(b.content);
+            const tokens = estTokens(text.length) + imgTok + docTokens;
             const start = callStart.get(b.tool_use_id);
             if (start) {
               const startMs = start.startTs ? Date.parse(start.startTs) : NaN;
@@ -120,12 +132,16 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
               category: categorizeToolResult(src?.name),
               toolName: src?.name,
               toolUseId: b.tool_use_id,
-              label: labelFor(src?.name, src?.input) + (imageCount ? ` (${imageCount} image${imageCount > 1 ? "s" : ""})` : ""),
+              label: labelFor(src?.name, src?.input) + (imageCount ? ` (${imageCount} image${imageCount > 1 ? "s" : ""})` : "") +
+                (docCount ? (docPages > 0 ? ` (PDF, ${docPages} page${docPages > 1 ? "s" : ""})` : " (PDF)") : ""),
               chars: text.length,
               estTokens: tokens,
             });
           } else if (b?.type === "image") {
             pending.push({ kind: "user_text", category: "Conversation", label: "user image", chars: 0, estTokens: imageTokens(b.source) });
+          } else if (b?.type === "document") {
+            const d = documentTokens(b.source);
+            pending.push({ kind: "user_text", category: "Conversation", label: d.pages > 0 ? `user document (PDF, ${d.pages} page${d.pages > 1 ? "s" : ""})` : "user document (PDF)", chars: 0, estTokens: d.tokens });
           } else if (b?.type === "text" && typeof b.text === "string") {
             pending.push({ kind: "user_text", category: "Conversation", label: "user message", chars: b.text.length, estTokens: estTokens(b.text.length) });
           }

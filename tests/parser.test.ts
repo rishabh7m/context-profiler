@@ -288,3 +288,23 @@ describe("parseLines real-transcript shapes", () => {
     expect(s.turns[1].enteringBlocks.find((b) => b.kind === "user_text")?.label).toBe("compaction summary");
   });
 });
+
+describe("pdf document estimation", () => {
+  it("estimates document blocks by page count, not base64 length", () => {
+    const pdf = "%PDF-1.4 <</Type /Pages>> <</Type /Page>> <</Type /Page>> <</Type /Page>>";
+    const data = Buffer.from(pdf, "latin1").toString("base64") + "A".repeat(400_000);
+    const s = parseLines([
+      line({ type: "assistant", message: { usage: { input_tokens: 10, output_tokens: 1 },
+        content: [{ type: "tool_use", id: "p1", name: "Read", input: { file_path: "/r/a.pdf" } }] } }),
+      line({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "p1",
+        content: [{ type: "text", text: "x".repeat(40) }, { type: "document", source: { type: "base64", media_type: "application/pdf", data } }] }] } }),
+      line({ type: "user", message: { content: [{ type: "document", source: { type: "base64", media_type: "application/pdf", data } }] } }),
+      line({ type: "assistant", message: { usage: { input_tokens: 500, output_tokens: 1 }, content: [{ type: "text", text: "ok" }] } }),
+    ]);
+    const blocks = s.turns[1].enteringBlocks.filter((b) => b.kind !== "model_output");
+    expect(blocks[0].estTokens).toBe(10 + 6000);
+    expect(blocks[0].label).toContain("(PDF, 3 pages)");
+    expect(blocks[1]).toMatchObject({ kind: "user_text", category: "Conversation", estTokens: 6000 });
+    expect(s.toolCalls[0].resultEstTokens).toBe(6010);
+  });
+});
