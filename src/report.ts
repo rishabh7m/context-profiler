@@ -165,13 +165,16 @@ export function renderDeadWeight(items: DeadWeightItem[]): string {
     lines.push("  (none detected)");
     return lines.join("\n");
   }
-  const sorted = [...items].sort((a, b) => (b.estTokens ?? 0) - (a.estTokens ?? 0));
-  for (const it of sorted.slice(0, DEAD_WEIGHT_LIMIT)) {
+  const precise = items.filter((it) => it.precise);
+  const estimated = items.filter((it) => !it.precise).sort((a, b) => (b.estTokens ?? 0) - (a.estTokens ?? 0));
+  const line = (it: DeadWeightItem) => {
     const tag = it.precise ? "precise" : "est    ";
     const size = it.estTokens ? ` ~${formatTokens(it.estTokens)}` : "";
-    lines.push(`  ${tag}  ${it.label}${size}  — ${it.detail}`);
-  }
-  const hidden = sorted.slice(DEAD_WEIGHT_LIMIT);
+    return `  ${tag}  ${it.label}${size}  — ${it.detail}`;
+  };
+  for (const it of precise) lines.push(line(it));
+  for (const it of estimated.slice(0, DEAD_WEIGHT_LIMIT)) lines.push(line(it));
+  const hidden = estimated.slice(DEAD_WEIGHT_LIMIT);
   if (hidden.length > 0) {
     const sum = hidden.reduce((acc, it) => acc + (it.estTokens ?? 0), 0);
     lines.push(`  +${hidden.length} more (~${formatTokens(sum)} total)`);

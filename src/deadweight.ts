@@ -54,11 +54,13 @@ export function findDeadWeight(session: ParsedSession): DeadWeightItem[] {
       if (!editedBetween) redundant = true;
     }
     if (redundant) {
+      const repeatedEst = [...recs].sort((a, b) => a.turn - b.turn).slice(1).reduce((sum, r) => sum + r.est, 0);
       items.push({
         kind: "redundant-reread",
         precise: true,
         label: basename(file),
         detail: `read ${turnsAsc.length}× at turns ${turnsAsc.join(", ")}, no edit in between`,
+        estTokens: repeatedEst,
       });
     }
   }

@@ -176,6 +176,16 @@ describe("task 4 rendering", () => {
     expect(out).not.toContain("f0.jpg");
     expect(out).toContain("+3 more (~6k total)");
   });
+  it("always lists precise items first, uncapped, even without estTokens; rollup counts only hidden estimated items", () => {
+    const est = Array.from({ length: 12 }, (_, i) => ({ label: `f${i}.jpg`, estTokens: 1000 * (i + 1), precise: false, detail: "never referenced" }));
+    const precise = { label: "config.ts", precise: true, detail: "read 3x", kind: "redundant-reread" };
+    const out = renderDeadWeight([...est, precise] as any);
+    expect(out).toContain("config.ts");
+    expect(out.indexOf("config.ts")).toBeLessThan(out.indexOf("f11.jpg"));
+    expect(out).toContain("f2.jpg");
+    expect(out).not.toContain("f1.jpg");
+    expect(out).toContain("+2 more (~3k total)");
+  });
   it("prints no rollup line for 10 or fewer items", () => {
     const items = Array.from({ length: 10 }, (_, i) => ({ label: `f${i}`, estTokens: 10, precise: true, detail: "" }));
     expect(renderDeadWeight(items as any)).not.toContain("more (~");

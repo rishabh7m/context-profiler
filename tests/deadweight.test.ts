@@ -15,6 +15,7 @@ describe("findDeadWeight", () => {
     expect(reread!.precise).toBe(true);
     expect(reread!.label).toBe("config.ts");
     expect(reread!.detail).toContain("3×");
+    expect(reread!.estTokens).toBeGreaterThan(0); // sum of the 2 repeated reads
   });
 
   it("flags a read never referenced again (estimated) but NOT one later edited", () => {
