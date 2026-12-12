@@ -86,8 +86,9 @@ export function renderInsights(ins: Insights): string {
     lines.push("    (no timed tool activity)");
   } else {
     for (const r of ins.slowest) {
-      lines.push(`    ${r.name.padEnd(8)} ${formatDuration(r.totalMs)} · ${r.count} calls · avg ${formatDuration(r.avgMs)}`);
-      for (const t of r.topTargets) {
+      lines.push(`    ${r.name}  ${formatDuration(r.totalMs)} · ${r.count} calls · avg ${formatDuration(r.avgMs)}`);
+      const onlyUnkeyed = r.topTargets.length === 1 && !r.topTargets[0].key;
+      for (const t of onlyUnkeyed ? [] : r.topTargets) {
         const times = t.count > 1 ? ` ×${t.count}` : "";
         lines.push(`      └ ${t.key || r.name}   ${formatDuration(t.totalMs)}${times}`);
       }
@@ -137,8 +138,9 @@ export function renderCrossSession(r: CrossSessionReport): string {
   ];
   if (r.slowest.length === 0) lines.push("  (none)");
   for (const s of r.slowest) {
-    lines.push(`  ${s.name.padEnd(8)} ${formatDurationLong(s.totalMs)} · ${s.count} calls · in ${s.sessions} sessions`);
-    for (const t of s.topTargets) lines.push(`    └ ${t.key || s.name}   ${formatDurationLong(t.totalMs)} · ${t.count}×`);
+    lines.push(`  ${s.name}  ${formatDurationLong(s.totalMs)} · ${s.count} calls · in ${s.sessions} sessions`);
+    const onlyUnkeyed = s.topTargets.length === 1 && !s.topTargets[0].key;
+    for (const t of onlyUnkeyed ? [] : s.topTargets) lines.push(`    └ ${t.key || s.name}   ${formatDurationLong(t.totalMs)} · ${t.count}×`);
   }
   lines.push("", "Most frequent failures (all sessions)");
   if (r.failures.length === 0) lines.push("  (none)");
@@ -207,10 +209,12 @@ export function renderTimeline(tl: Timeline): string {
     const threshold = (max * (row + 1)) / height;
     let line = "  ";
     for (const c of sampled) {
-      if (c.isCompaction) line += "⚡";
-      else line += c.v >= threshold ? "█" : " ";
+      line += c.v >= threshold ? "█" : " ";
     }
     lines.push(line);
+  }
+  if (sampled.some((c) => c.isCompaction)) {
+    lines.push("  " + sampled.map((c) => (c.isCompaction ? "⚡" : " ")).join("").trimEnd());
   }
   lines.push(`  peak ${formatTokens(max)} · ${series.length} turns · ⚡ = compaction`);
   return lines.join("\n");

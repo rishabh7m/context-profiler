@@ -208,4 +208,26 @@ describe("task 4 rendering", () => {
     const out = renderTimeline({ series, compactions: [201], peak: { turn: 399, tokens: 1399 }, fixedOverhead: 1000 } as any);
     expect(out).toContain("⚡");
   });
+  it("renders compaction markers on their own row under the chart, leaving bars intact", () => {
+    const out = renderTimeline({ series: [10, 20, 30, 10, 20], compactions: [3], peak: { turn: 2, tokens: 30 }, fixedOverhead: 10 } as any);
+    const lines = out.split("\n");
+    const chart = lines.slice(1, 7);
+    expect(chart.every((l) => !l.includes("⚡"))).toBe(true);
+    expect(chart[0]).toBe("    █  "); // top row: only the peak column filled
+    expect(lines[7].indexOf("⚡")).toBe(2 + 3);
+    expect(lines[8]).toContain("⚡ = compaction");
+  });
+  it("skips the └ line when a rollup's only target has an empty key", () => {
+    const ins = { slowest: [{ name: "Claude_Browser browser_batch", totalMs: 5000, count: 2, avgMs: 2500, topTargets: [{ key: "", totalMs: 5000, count: 2 }] }], failures: [], tokenHogs: [], takeaways: [] };
+    expect(renderInsights(ins as any)).not.toContain("└");
+    const multi = { ...ins, slowest: [{ ...ins.slowest[0], topTargets: [{ key: "", totalMs: 3000, count: 1 }, { key: "x", totalMs: 2000, count: 1 }] }] };
+    expect(renderInsights(multi as any)).toContain("└ Claude_Browser browser_batch");
+    const cs = { sessionCount: 1, projectCount: 1, totalToolCalls: 1, totalMs: 1, totalResultTokens: 0, slowest: [{ name: "Tool", totalMs: 5000, count: 2, sessions: 1, topTargets: [{ key: "", totalMs: 5000, count: 2 }] }], failures: [], tokenHogs: [], heaviest: [] };
+    expect(renderCrossSession(cs as any)).not.toContain("└");
+  });
+  it("does not pad long tool names in slowest sections", () => {
+    const ins = { slowest: [{ name: "Claude_Browser browser_batch", totalMs: 5000, count: 2, avgMs: 2500, topTargets: [] }], failures: [], tokenHogs: [], takeaways: [] };
+    expect(renderInsights(ins as any)).toContain("    Claude_Browser browser_batch  5s · 2 calls");
+    expect(renderInsights({ ...ins, slowest: [{ ...ins.slowest[0], name: "Bash" }] } as any)).toContain("    Bash  5s");
+  });
 });
