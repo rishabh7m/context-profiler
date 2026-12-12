@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { categorizeToolResult, categorizeToolUse, authoredText, outputComponents, computeCategoryBreakdown } from "../src/categories.js";
+import { categorizeToolResult, categorizeToolUse, displayToolName, labelFor, authoredText, outputComponents, computeCategoryBreakdown } from "../src/categories.js";
 import type { AssistantTurn, ContentBlock, ParsedSession } from "../src/types.js";
 
 function block(partial: Partial<ContentBlock>): ContentBlock {
@@ -131,5 +131,34 @@ describe("computeCategoryBreakdown", () => {
     };
     const b = computeCategoryBreakdown(session);
     expect(Object.fromEntries(b.map((r) => [r.category, r.tokens])).Reasoning).toBe(300);
+  });
+});
+
+describe("MCP category", () => {
+  it("puts MCP tools in their own category with a readable name", () => {
+    expect(categorizeToolResult("mcp__Claude_Browser__computer")).toBe("MCP");
+    expect(categorizeToolUse("mcp__Shopify__graphql_query")).toBe("MCP");
+    expect(displayToolName("mcp__Claude_Browser__browser_batch")).toBe("Claude_Browser browser_batch");
+    expect(displayToolName("Read")).toBe("Read");
+    expect(displayToolName("mcp__x")).toBe("mcp__x");
+    expect(labelFor("mcp__Claude_Browser__computer", {})).toBe("Claude_Browser computer");
+  });
+  it("includes MCP in the category breakdown with its note", () => {
+    const session: ParsedSession = {
+      sessionName: "s",
+      eventCount: 0,
+      sidechainTurnCount: 0,
+      toolCalls: [],
+      turns: [
+        turn({
+          enteringBlocks: [
+            block({ kind: "tool_result", category: "MCP", label: "x", chars: 400, estTokens: 100 }),
+          ],
+        }),
+      ],
+    };
+    expect(computeCategoryBreakdown(session)).toContainEqual(
+      expect.objectContaining({ category: "MCP", tokens: 100, note: "external tools via MCP" }),
+    );
   });
 });

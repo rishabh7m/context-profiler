@@ -13,8 +13,23 @@ const NOTES: Record<Category, string> = {
   Execution: "Bash / test output",
   Ingestion: "files & searches read in",
   Conversation: "your messages",
+  MCP: "external tools via MCP",
   Other: "skills, prompts, etc.",
 };
+
+export function isMcpTool(name: string): boolean {
+  return name.startsWith("mcp__");
+}
+
+// `mcp__Server__tool` -> `Server tool`. Server names may contain single underscores, so
+// split on the first `__` after the prefix. Non-MCP or malformed names are unchanged.
+export function displayToolName(name: string): string {
+  if (!isMcpTool(name)) return name;
+  const rest = name.slice(5);
+  const i = rest.indexOf("__");
+  if (i <= 0 || i + 2 >= rest.length) return name;
+  return `${rest.slice(0, i)} ${rest.slice(i + 2)}`;
+}
 
 // Category for a tool_result, by the tool that produced it. Authoring-tool results are
 // tiny confirmations ("File created"), so they are Other — the authored content is
@@ -24,6 +39,7 @@ export function categorizeToolResult(toolName?: string): Category {
   if (INGESTION.has(toolName)) return "Ingestion";
   if (EXECUTION.has(toolName)) return "Execution";
   if (SUBAGENT.has(toolName)) return "Subagent";
+  if (isMcpTool(toolName)) return "MCP";
   return "Other";
 }
 
@@ -35,6 +51,7 @@ export function categorizeToolUse(name: string): Category {
   if (SUBAGENT.has(name)) return "Subagent";
   if (INGESTION.has(name)) return "Ingestion";
   if (EXECUTION.has(name)) return "Execution";
+  if (isMcpTool(name)) return "MCP";
   return "Other";
 }
 
@@ -62,6 +79,7 @@ export function authoringLabel(name: string, input: Record<string, unknown>): st
 
 export function labelFor(name: string | undefined, input: Record<string, unknown> | undefined): string {
   if (!name) return "tool result";
+  name = displayToolName(name);
   if (input && typeof input.file_path === "string") return `${name} ${basename(input.file_path)}`;
   if (input && typeof input.command === "string") return `${name} "${String(input.command).slice(0, 40)}"`;
   return name;
@@ -110,6 +128,7 @@ export function computeCategoryBreakdown(session: ParsedSession): CategoryBreakd
     Conversation: 0,
     Authoring: 0,
     Reasoning: 0,
+    MCP: 0,
     Other: 0,
   };
 

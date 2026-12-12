@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
-import { categorizeToolResult, labelFor, outputComponents } from "./categories.js";
+import { categorizeToolResult, displayToolName, labelFor, outputComponents } from "./categories.js";
 import { imageTokens } from "./images.js";
 import { toolKey } from "./insights.js";
 import type { AssistantTurn, ContentBlock, ParsedSession, ToolCall, ToolUseRef, TurnUsage } from "./types.js";
@@ -105,7 +105,7 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
               const durationMs = Number.isFinite(startMs) && Number.isFinite(endMs) ? endMs - startMs : null;
               const isError = b.is_error === true;
               toolCalls.push({
-                name: start.name,
+                name: displayToolName(start.name),
                 key: toolKey(start.name, start.input),
                 turn: start.turn,
                 durationMs,
@@ -194,7 +194,7 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
 
   for (const [, start] of callStart) {
     toolCalls.push({
-      name: start.name,
+      name: displayToolName(start.name),
       key: toolKey(start.name, start.input),
       turn: start.turn,
       durationMs: null,

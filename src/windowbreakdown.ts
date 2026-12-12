@@ -7,6 +7,7 @@ const CATEGORIES: Category[] = [
   "Conversation",
   "Authoring",
   "Reasoning",
+  "MCP",
   "Other",
 ];
 
@@ -27,6 +28,7 @@ export function computeWindowBreakdown(session: ParsedSession, timeline: Timelin
     Conversation: 0,
     Authoring: 0,
     Reasoning: 0,
+    MCP: 0,
     Other: 0,
   };
   for (let k = segStart; k <= target; k++) {

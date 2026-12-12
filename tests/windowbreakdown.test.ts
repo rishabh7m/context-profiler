@@ -71,3 +71,11 @@ describe("computeWindowBreakdown", () => {
     expect(computeWindowBreakdown(session([]), timeline([], []))).toBeNull();
   });
 });
+
+describe("computeWindowBreakdown MCP", () => {
+  it("produces an MCP row", () => {
+    const s = session([turn(0, 10000, [block("MCP", 700)])]);
+    const wb = computeWindowBreakdown(s, timeline([10000], []))!;
+    expect(wb.rows.find((r) => r.label === "MCP")?.tokens).toBe(700);
+  });
+});

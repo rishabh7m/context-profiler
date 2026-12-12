@@ -1,6 +1,7 @@
 export type Category =
   | "Ingestion"
   | "Execution"
+  | "MCP"
   | "Subagent"
   | "Conversation"
   | "Authoring"
