@@ -3,13 +3,18 @@ import { toolKey, computeInsights } from "../src/insights.js";
 import type { ParsedSession, ToolCall } from "../src/types.js";
 
 describe("toolKey", () => {
+  it("strips leading cd prefixes from Bash keys", () => {
+    expect(toolKey("Bash", { command: "cd /Users/me/proj && npm test" })).toBe("npm test");
+    expect(toolKey("Bash", { command: "cd /a; cd b && git status" })).toBe("git status");
+    expect(toolKey("Bash", { command: "cd /Users/me/proj" })).toBe("cd /Users/me/proj");
+  });
   it("normalizes an identity per tool", () => {
     expect(toolKey("Bash", { command: "npm   test\n--watch" })).toBe("npm test --watch");
     expect(toolKey("Read", { file_path: "/repo/src/auth.ts" })).toBe("auth.ts");
     expect(toolKey("Edit", { file_path: "/x/config.ts" })).toBe("config.ts");
     expect(toolKey("Task", { description: "review Task 4", subagent_type: "general" })).toBe("review Task 4");
     expect(toolKey("Agent", { subagent_type: "explore" })).toBe("explore");
-    expect(toolKey("TodoWrite", {})).toBe("TodoWrite");
+    expect(toolKey("TodoWrite", {})).toBe("");
   });
 });
 

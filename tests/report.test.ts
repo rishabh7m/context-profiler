@@ -9,6 +9,8 @@ import {
   renderWindowBreakdown,
   renderInsights,
   renderCrossSession,
+  renderTimeline,
+  callLabel,
 } from "../src/report.js";
 import type { CrossSessionReport } from "../src/types.js";
 import { parseTranscript } from "../src/parser.js";
@@ -159,5 +161,28 @@ describe("cross-session rendering", () => {
 
     const minuteReport: CrossSessionReport = { ...base, totalMs: 60000 };
     expect(renderCrossSession(minuteReport)).toContain("1m");
+  });
+});
+
+describe("task 4 rendering", () => {
+  it("prints a tool name once when it has no key", () => {
+    expect(callLabel("Claude_Browser browser_batch", "")).toBe("Claude_Browser browser_batch");
+    expect(callLabel("Bash", "npm test")).toBe("Bash npm test");
+  });
+  it("caps dead weight at 10 rows with a rollup line", () => {
+    const items = Array.from({ length: 13 }, (_, i) => ({ label: `f${i}.jpg`, estTokens: 1000 * (i + 1), precise: false, detail: "never referenced" }));
+    const out = renderDeadWeight(items as any);
+    expect(out).toContain("f12.jpg");
+    expect(out).not.toContain("f0.jpg");
+    expect(out).toContain("+3 more (~6k total)");
+  });
+  it("prints no rollup line for 10 or fewer items", () => {
+    const items = Array.from({ length: 10 }, (_, i) => ({ label: `f${i}`, estTokens: 10, precise: true, detail: "" }));
+    expect(renderDeadWeight(items as any)).not.toContain("more (~");
+  });
+  it("keeps compaction markers when the timeline is downsampled", () => {
+    const series = Array.from({ length: 400 }, (_, i) => 1000 + i);
+    const out = renderTimeline({ series, compactions: [201], peak: { turn: 399, tokens: 1399 }, fixedOverhead: 1000 } as any);
+    expect(out).toContain("⚡");
   });
 });

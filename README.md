@@ -23,7 +23,7 @@ each spike, and what you're carrying that shows no evidence of use.
   args), Execution (Bash/test output + the commands), Subagent (Task/Agent results
   + the dispatch prompts the model wrote), Authoring (content the model wrote to
   files), Reasoning (the model's own planning/explanation text only), Conversation
-  (your messages), Other. The split of the model's output is anchored to its
+  (your messages), MCP (calls to MCP server tools, labeled by server), Other. The split of the model's output is anchored to its
   measured output tokens; incoming content is a `chars/4` estimate (all labeled
   `est`). Spike culprits are labeled with their category, e.g.
   `Authoring — wrote plan.md` or `Subagent — dispatched Agent: review task 4`.
@@ -45,6 +45,9 @@ each spike, and what you're carrying that shows no evidence of use.
   frequent failures, and biggest token consumers (each with an "in N sessions" count
   so pervasive problems stand out), plus a **heaviest sessions** leaderboard with
   copy-pasteable paths to drill into the worst offenders.
+
+A turn is one API call; compactions are read from the transcript's own markers. Images are
+estimated from their dimensions (~1.6k tokens max), not their base64 size.
 
 Transcripts live in `~/.claude/projects/<slug>/*.jsonl`. Sidechain (subagent) turns
 are excluded from the timeline and counted separately.

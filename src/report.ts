@@ -74,6 +74,12 @@ function formatDuration(ms: number): string {
   return `${Math.round(s / 60)}m`;
 }
 
+export function callLabel(name: string, key: string): string {
+  return key ? `${name} ${key}` : name;
+}
+
+export const DEAD_WEIGHT_LIMIT = 10;
+
 export function renderInsights(ins: Insights): string {
   const lines: string[] = ["Insights", "", "  Slowest operations"];
   if (ins.slowest.length === 0) {
@@ -83,7 +89,7 @@ export function renderInsights(ins: Insights): string {
       lines.push(`    ${r.name.padEnd(8)} ${formatDuration(r.totalMs)} · ${r.count} calls · avg ${formatDuration(r.avgMs)}`);
       for (const t of r.topTargets) {
         const times = t.count > 1 ? ` ×${t.count}` : "";
-        lines.push(`      └ ${t.key}   ${formatDuration(t.totalMs)}${times}`);
+        lines.push(`      └ ${t.key || r.name}   ${formatDuration(t.totalMs)}${times}`);
       }
     }
   }
@@ -93,7 +99,7 @@ export function renderInsights(ins: Insights): string {
   } else {
     for (const f of ins.failures) {
       const reason = f.reason ? `  "${f.reason}"` : "";
-      lines.push(`    ${f.name.padEnd(6)} ${f.key}   ${f.count}×${reason}   (turns ${f.turns.join(", ")})`);
+      lines.push(`    ${callLabel(f.name, f.key)}   ${f.count}×${reason}   (turns ${f.turns.join(", ")})`);
     }
   }
   lines.push("", "  Biggest token consumers");
@@ -102,7 +108,7 @@ export function renderInsights(ins: Insights): string {
   } else {
     for (const g of ins.tokenHogs) {
       const times = g.count > 1 ? ` ×${g.count}` : "";
-      lines.push(`    ${g.name.padEnd(6)} ${g.key}   ${formatTokens(g.tokens)}${times}`);
+      lines.push(`    ${callLabel(g.name, g.key)}   ${formatTokens(g.tokens)}${times}`);
     }
   }
   for (const t of ins.takeaways) lines.push("", `  → ${t}`);
@@ -132,18 +138,18 @@ export function renderCrossSession(r: CrossSessionReport): string {
   if (r.slowest.length === 0) lines.push("  (none)");
   for (const s of r.slowest) {
     lines.push(`  ${s.name.padEnd(8)} ${formatDurationLong(s.totalMs)} · ${s.count} calls · in ${s.sessions} sessions`);
-    for (const t of s.topTargets) lines.push(`    └ ${t.key}   ${formatDurationLong(t.totalMs)} · ${t.count}×`);
+    for (const t of s.topTargets) lines.push(`    └ ${t.key || s.name}   ${formatDurationLong(t.totalMs)} · ${t.count}×`);
   }
   lines.push("", "Most frequent failures (all sessions)");
   if (r.failures.length === 0) lines.push("  (none)");
   for (const f of r.failures) {
     const reason = f.reason ? `  "${f.reason}"` : "";
-    lines.push(`  ${f.name.padEnd(6)} ${f.key}   ${f.count}× across ${f.sessions} sessions${reason}`);
+    lines.push(`  ${callLabel(f.name, f.key)}   ${f.count}× across ${f.sessions} sessions${reason}`);
   }
   lines.push("", "Biggest token consumers (all sessions)");
   if (r.tokenHogs.length === 0) lines.push("  (none)");
   for (const g of r.tokenHogs) {
-    lines.push(`  ${g.name.padEnd(6)} ${g.key}   ${formatTokens(g.tokens)} · in ${g.sessions} sessions`);
+    lines.push(`  ${callLabel(g.name, g.key)}   ${formatTokens(g.tokens)} · in ${g.sessions} sessions`);
   }
   lines.push("", "Heaviest sessions (drill in: context-profiler <path>)");
   if (r.heaviest.length === 0) lines.push("  (none)");
@@ -159,10 +165,16 @@ export function renderDeadWeight(items: DeadWeightItem[]): string {
     lines.push("  (none detected)");
     return lines.join("\n");
   }
-  for (const it of items) {
+  const sorted = [...items].sort((a, b) => (b.estTokens ?? 0) - (a.estTokens ?? 0));
+  for (const it of sorted.slice(0, DEAD_WEIGHT_LIMIT)) {
     const tag = it.precise ? "precise" : "est    ";
     const size = it.estTokens ? ` ~${formatTokens(it.estTokens)}` : "";
     lines.push(`  ${tag}  ${it.label}${size}  — ${it.detail}`);
+  }
+  const hidden = sorted.slice(DEAD_WEIGHT_LIMIT);
+  if (hidden.length > 0) {
+    const sum = hidden.reduce((acc, it) => acc + (it.estTokens ?? 0), 0);
+    lines.push(`  +${hidden.length} more (~${formatTokens(sum)} total)`);
   }
   return lines.join("\n");
 }
@@ -181,12 +193,18 @@ export function renderTimeline(tl: Timeline): string {
   // one column per turn, downsampled to `width`
   const cols = series.map((v, i) => ({ v, i }));
   const step = Math.max(1, Math.ceil(cols.length / width));
-  const sampled = cols.filter((_, idx) => idx % step === 0);
+  const sampled = cols
+    .filter((_, idx) => idx % step === 0)
+    .map((c) => {
+      let isCompaction = false;
+      for (let k = c.i; k < c.i + step; k++) if (compaction.has(k)) isCompaction = true;
+      return { ...c, isCompaction };
+    });
   for (let row = height - 1; row >= 0; row--) {
     const threshold = (max * (row + 1)) / height;
     let line = "  ";
     for (const c of sampled) {
-      if (compaction.has(c.i)) line += "⚡";
+      if (c.isCompaction) line += "⚡";
       else line += c.v >= threshold ? "█" : " ";
     }
     lines.push(line);
