@@ -212,3 +212,29 @@ describe("tool call capture", () => {
     expect(edit.turn).toBe(1);
   });
 });
+
+function pngBase64(w: number, h: number): string {
+  const b = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+  b.writeUInt32BE(13, 8); b.write("IHDR", 12, "ascii");
+  b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20);
+  return b.toString("base64");
+}
+
+describe("image estimation", () => {
+  it("estimates image blocks by dimensions, not base64 length", () => {
+    const data = pngBase64(300, 250) + "A".repeat(400_000);
+    const s = parseLines([
+      line({ type: "assistant", message: { usage: { input_tokens: 10, output_tokens: 1 },
+        content: [{ type: "tool_use", id: "s1", name: "mcp__Claude_Browser__computer", input: {} }] } }),
+      line({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "s1",
+        content: [{ type: "text", text: "x".repeat(40) }, { type: "image", source: { type: "base64", media_type: "image/png", data } }] }] } }),
+      line({ type: "user", message: { content: [{ type: "image", source: { type: "base64", media_type: "image/png", data } }] } }),
+      line({ type: "assistant", message: { usage: { input_tokens: 500, output_tokens: 1 }, content: [{ type: "text", text: "ok" }] } }),
+    ]);
+    const blocks = s.turns[1].enteringBlocks.filter((b) => b.kind !== "model_output");
+    expect(blocks[0].estTokens).toBe(10 + 100);
+    expect(blocks[1]).toMatchObject({ kind: "user_text", category: "Conversation", estTokens: 100 });
+    expect(s.toolCalls[0].resultEstTokens).toBe(110);
+  });
+});

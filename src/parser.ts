@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { categorizeToolResult, labelFor, outputComponents } from "./categories.js";
+import { imageTokens } from "./images.js";
 import { toolKey } from "./insights.js";
 import type { AssistantTurn, ContentBlock, ParsedSession, ToolCall, ToolUseRef, TurnUsage } from "./types.js";
 
@@ -10,16 +11,29 @@ function estTokens(chars: number): number {
   return Math.round(chars / 4);
 }
 
-function resultText(content: unknown): string {
-  if (typeof content === "string") return content;
+interface ResultParts {
+  text: string;
+  imageTokens: number;
+  imageCount: number;
+}
+
+function resultParts(content: unknown): ResultParts {
+  if (typeof content === "string") return { text: content, imageTokens: 0, imageCount: 0 };
   if (Array.isArray(content)) {
-    return content
-      .map((b: any) =>
-        b && typeof b.text === "string" ? b.text : typeof b === "string" ? b : JSON.stringify(b),
-      )
-      .join("");
+    let text = "";
+    let tokens = 0;
+    let count = 0;
+    for (const b of content as any[]) {
+      if (b && b.type === "image") {
+        tokens += imageTokens(b.source);
+        count++;
+      } else {
+        text += b && typeof b.text === "string" ? b.text : typeof b === "string" ? b : JSON.stringify(b);
+      }
+    }
+    return { text, imageTokens: tokens, imageCount: count };
   }
-  return JSON.stringify(content ?? "");
+  return { text: JSON.stringify(content ?? ""), imageTokens: 0, imageCount: 0 };
 }
 
 const OUTPUT_BLOCK_CATEGORIES = new Set<string>(["Reasoning", "Authoring", "Subagent"]);
@@ -68,7 +82,8 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
         for (const b of content) {
           if (b?.type === "tool_result") {
             const src = toolById.get(b.tool_use_id);
-            const text = resultText(b.content);
+            const { text, imageTokens: imgTok, imageCount } = resultParts(b.content);
+            const tokens = estTokens(text.length) + imgTok;
             const start = callStart.get(b.tool_use_id);
             if (start) {
               const startMs = start.startTs ? Date.parse(start.startTs) : NaN;
@@ -82,7 +97,7 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
                 durationMs,
                 isError,
                 errorReason: isError ? text.replace(/\s+/g, " ").trim().slice(0, 80) : "",
-                resultEstTokens: estTokens(text.length),
+                resultEstTokens: tokens,
               });
               callStart.delete(b.tool_use_id);
             }
@@ -91,10 +106,12 @@ export function parseLines(lines: string[], sessionName = "session"): ParsedSess
               category: categorizeToolResult(src?.name),
               toolName: src?.name,
               toolUseId: b.tool_use_id,
-              label: labelFor(src?.name, src?.input),
+              label: labelFor(src?.name, src?.input) + (imageCount ? ` (${imageCount} image${imageCount > 1 ? "s" : ""})` : ""),
               chars: text.length,
-              estTokens: estTokens(text.length),
+              estTokens: tokens,
             });
+          } else if (b?.type === "image") {
+            pending.push({ kind: "user_text", category: "Conversation", label: "user image", chars: 0, estTokens: imageTokens(b.source) });
           } else if (b?.type === "text" && typeof b.text === "string") {
             pending.push({ kind: "user_text", category: "Conversation", label: "user message", chars: b.text.length, estTokens: estTokens(b.text.length) });
           }
