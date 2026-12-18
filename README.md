@@ -57,3 +57,7 @@ are excluded from the timeline and counted separately.
     npm install
     npm test
     npm run build
+
+## License
+
+MIT — see [LICENSE](LICENSE).

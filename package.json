@@ -1,10 +1,15 @@
 {
   "name": "context-profiler",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "Profile Claude Code session context growth and dead weight",
   "type": "module",
-  "bin": { "context-profiler": "dist/cli.js" },
-  "engines": { "node": ">=18" },
+  "bin": {
+    "context-profiler": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "build": "tsc",
     "test": "vitest run",
